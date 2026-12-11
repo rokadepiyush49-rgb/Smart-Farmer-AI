@@ -75,8 +75,8 @@ export default function SharedWorkflow({ role }: { role: Role }) {
         <input name="password" type="password" required minLength={signup ? 10 : 1} autoComplete={signup ? "new-password" : "current-password"} aria-label="Password" placeholder="Password" className="rounded-xl bg-cream p-3" />
         <Pressable type="submit" disabled={busy}>{busy ? "Please wait…" : signup ? "Create farmer account" : "Sign in"}</Pressable>
       </form>
-      <button type="button" onClick={() => { setSignup(!signup); setNotice(""); }} className="mt-3 text-sm font-bold text-leaf underline">{signup ? "I already have an account" : "Create a farmer account"}</button>
-      <p className="mt-3 text-xs text-muted">Passwords from the previous account system cannot be transferred. Create a new account to use this workspace.</p>
+      {role === "farmer" && <button type="button" onClick={() => { setSignup(!signup); setNotice(""); }} className="mt-3 text-sm font-bold text-leaf underline">{signup ? "I already have an account" : "Create a farmer account"}</button>}
+      {role === "farmer" ? <p className="mt-3 text-xs text-muted">Passwords from the previous account system cannot be transferred. Create a new account to use this workspace.</p> : <p className="mt-3 text-xs text-muted">{role[0].toUpperCase() + role.slice(1)} accounts are created by the project team. Farmers can sign up in the farmer app.</p>}
     </Card> : <>
       <div className="mt-2 flex items-center justify-between gap-2 text-sm"><p>{user.name} · {user.role}</p><button type="button" onClick={() => void signOut()} className="font-bold text-leaf underline">{user.role !== role ? "Switch account" : "Sign out"}</button></div>
       <button type="button" onClick={() => setChangingPassword(!changingPassword)} className="mt-2 text-sm font-bold text-leaf underline">Change password</button>
@@ -86,7 +86,7 @@ export default function SharedWorkflow({ role }: { role: Role }) {
         <input name="confirm" type="password" required minLength={10} autoComplete="new-password" aria-label="Confirm new password" placeholder="Confirm new password" className="rounded-xl bg-cream p-3" />
         <Pressable type="submit" disabled={busy}>Save new password</Pressable>
       </form></Card>}
-      {user.role !== role && <p className="mt-3 rounded-xl bg-surface p-3 text-sm">This account has the {user.role} role. Sign in with a {role} account for this portal.</p>}
+      {user.role !== role && <p className="mt-3 rounded-xl bg-surface p-3 text-sm">This account has the {user.role} role. Sign in with {/^[aeiou]/.test(role) ? "an" : "a"} {role} account for this portal.</p>}
       {user.role === role && <>
         {role === "farmer" && <div className="mt-4 grid min-w-0 grid-cols-1 gap-4">
           <Card><h3 className="mb-2 font-bold">Ask an expert</h3><form onSubmit={(event) => { event.preventDefault(); const element = event.currentTarget; const form = new FormData(element); void act("consultations", { crop: String(form.get("crop")).trim(), issue: String(form.get("issue")).trim() }).then((ok) => { if (ok) element.reset(); }); }} className="grid gap-2">

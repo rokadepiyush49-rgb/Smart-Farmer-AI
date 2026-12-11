@@ -16,7 +16,7 @@ export default function SharedWorkflow({ role }: { role: Role }) {
     <h1 className="font-display text-[26px] font-extrabold">Requests and offers</h1>
     <p className="mt-1 text-sm text-muted">Shared live with experts and factories.</p>
     <div className="mt-5 grid gap-4">
-      {!user ? loaded && <AuthCard role={role} busy={busy} act={act} /> : <>
+      {!loaded ? <div className="grid gap-4" aria-label="Loading">{[72, 48, 200].map((height) => <div key={height} style={{ height }} className="animate-pulse rounded-[22px] bg-white/80" />)}</div> : !user ? <AuthCard role={role} busy={busy} act={act} /> : <>
         <AccountBar name={user.name} role={user.role} mismatch={user.role !== role} onPassword={() => setChangingPassword(!changingPassword)} onSignOut={() => void act("logout", {}, "Signed out.").then(() => setUser(null))} />
         {changingPassword && <PasswordForm busy={busy} act={act} onMismatch={() => setNotice("Passwords do not match.")} onDone={() => { setUser(null); setChangingPassword(false); }} />}
         {user.role !== role && <p className="rounded-2xl bg-sun-wash p-4 text-sm">This account has the {user.role} role. Sign in with {/^[aeiou]/.test(role) ? "an" : "a"} {role} account here.</p>}

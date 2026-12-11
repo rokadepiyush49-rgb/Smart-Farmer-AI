@@ -20,7 +20,7 @@ export default function Profile() {
     {user ? <div className="flex items-center gap-4 rounded-[28px] bg-gradient-to-br from-canopy to-[#175943] p-5 text-white shadow-soft">
       <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white/15 font-display text-[26px] font-extrabold">{user.name.trim()[0]?.toUpperCase() || "?"}</span>
       <div className="min-w-0">
-        <p className="break-words font-display text-[22px] font-extrabold leading-tight">{user.name}</p>
+        <h1 className="break-words font-display text-[22px] font-extrabold leading-tight">{user.name}</h1>
         {farm?.village ? <p className="mt-1 flex items-center gap-1 text-[13px] text-white/75"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{farm.village}</span></p> : <p className="mt-1 break-all text-[13px] text-white/75">{user.email}</p>}
         <Tag tone="canopy" className="mt-2 bg-white/15 capitalize text-white">{user.role}</Tag>
       </div>

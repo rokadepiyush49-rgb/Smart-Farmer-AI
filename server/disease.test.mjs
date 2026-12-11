@@ -22,3 +22,11 @@ test("turns dataset labels into readable crop and condition", () => {
   assert.equal(describeLabel("Pepper,_bell___healthy").crop, "Pepper, bell");
   assert.equal(describeLabel("Potato___healthy").healthy, true);
 });
+
+test("model metadata lists per-crop accuracy for every crop it knows", async () => {
+  const { supportedCrops, cropsWithoutHealthy } = await import("./disease.mjs");
+  const { metrics } = loadMeta();
+  for (const crop of supportedCrops()) assert.ok(metrics.perCropAccuracy[crop], crop);
+  for (const crop of ["Rice", "Wheat", "Cotton", "Sugarcane", "Black gram (urad)"]) assert.ok(supportedCrops().includes(crop), crop);
+  assert.ok(cropsWithoutHealthy().every((crop) => supportedCrops().includes(crop)));
+});

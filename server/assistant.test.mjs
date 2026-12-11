@@ -3,7 +3,7 @@ import { EventEmitter } from "node:events";
 import { test } from "node:test";
 
 process.env.GEMINI_API_KEY = "test-key";
-const { assistantMiddleware, reviewCropPhoto } = await import("./assistant.mjs");
+const { assistantMiddleware, reviewCropPhoto, lookAtLeafPhoto } = await import("./assistant.mjs");
 
 function ask(fetchImpl, question = "Hello") {
   const originalFetch = globalThis.fetch;
@@ -66,5 +66,21 @@ test("sends an explicitly supplied crop photo as inline Gemini image data", asyn
   try {
     assert.equal(await reviewCropPhoto("Rice", "Brown spots", "data:image/png;base64,aGVsbG8="), "Brown spots are visible.");
     await assert.rejects(reviewCropPhoto("Rice", "Spots", "data:text/plain;base64,aGVsbG8="), /Invalid crop photo/);
+  } finally { globalThis.fetch = originalFetch; }
+});
+
+test("AI leaf look sends the crop and photo, words results as possibilities, and rejects other files", async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (_url, options) => {
+    const payload = JSON.parse(options.body);
+    assert.match(payload.contents[0].parts[0].text, /Chilli/);
+    assert.deepEqual(payload.contents[0].parts[1].inlineData, { mimeType: "image/jpeg", data: "aGVsbG8=" });
+    assert.match(payload.systemInstruction.parts[0].text, /never as a diagnosis/);
+    assert.match(payload.systemInstruction.parts[0].text, /Do not name pesticides/);
+    return { ok: true, json: async () => ({ candidates: [{ content: { parts: [{ text: "Seen: curled leaves." }] } }] }) };
+  };
+  try {
+    assert.equal(await lookAtLeafPhoto("Chilli", "data:image/jpeg;base64,aGVsbG8="), "Seen: curled leaves.");
+    await assert.rejects(lookAtLeafPhoto("Chilli", "data:text/plain;base64,aGVsbG8="), /JPEG, PNG or WebP/);
   } finally { globalThis.fetch = originalFetch; }
 });

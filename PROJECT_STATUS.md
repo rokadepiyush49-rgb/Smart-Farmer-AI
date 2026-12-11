@@ -17,7 +17,7 @@ No separate "achievement" document was found in the repository, so the master pr
 | Soil and farm analysis | Partial | Farmer can save soil test N, P, K, pH and test date. No soil-type model or lab integration. |
 | Crop recommendation | Done (dataset-validated) | Trained random forest (`ml/crop_recommendation/`, `POST /api/recommend/crop`) ranks 22 crops from soil and climate values; 99.1% held-out accuracy on the public dataset, not field-validated. Gemini planning notes now receive the model result. |
 | Weather | Done | Open-Meteo for a chosen place or current location. |
-| Disease detection | Done (lab-validated) | Trained MobileNetV2 leaf model (ONNX, `onnxruntime-node`) gives a first check for 14 crops / 38 classes, 91% on held-out PlantVillage photos. The result is stored with the expert request and shown to the expert. Lower accuracy expected on field photos; rice, wheat, cotton not covered. |
+| Disease detection | Done (lab-validated) | Trained MobileNetV2 leaf model (ONNX, `onnxruntime-node`) gives a first check for 19 crops / 61 classes (PlantVillage plus rice, wheat, cotton, sugarcane, black gram), 92% on held-out photos; per-crop accuracy in `ml/disease_classifier/README.md`. Other crops (groundnut, chilli, onion...) get an optional, labelled Gemini look (`POST /api/disease/ai-look`). The result is stored with the expert request and shown to the expert. Lower accuracy expected on farmers' own photos. |
 | Expert consultation | Done (async) | Expert directory from expert accounts' own profiles (not verified); farmer can address a request to a chosen expert. No booking or calls. |
 | Market prices | Done | Dated Agmarknet reports. |
 | Harvest offers and factory orders | Done | Farmer offers now or an upcoming harvest (ready-from date); offers carry the farmer's saved village so factories can plan. Factory orders and completes. |
@@ -49,7 +49,7 @@ Checks on 2026-12-11 (on the team laptop, after Phase 4): `npm install` ok with 
 
 ## Phase 4: leaf disease model (done 2026-12-11)
 
-- `ml/disease_classifier/train.py` trains a frozen ImageNet MobileNetV2 plus softmax head on PlantVillage (CC BY-SA 3.0, 150 photos per class) and exports `server/models/leaf-disease.onnx`.
+- `ml/disease_classifier/train.py` trains a frozen ImageNet MobileNetV2 plus softmax head on PlantVillage (CC BY-SA 3.0) plus five CC BY 4.0 Mendeley crop datasets (up to 200 photos per class) and exports `server/models/leaf-disease.onnx`.
 - `server/disease.mjs`: `POST /api/disease/classify` (sign-in required) takes 160 x 160 RGB pixels prepared in the browser (`src/lib/leafPixels.ts`) and returns the top 3 classes. The consultation route reruns the model on the server and stores `modelCheck`, which the expert portal shows.
 - New dependency: `onnxruntime-node` (about 300 MB in `node_modules`, CPU only).
 
@@ -73,6 +73,7 @@ See `DEPLOY.md`. Render Blueprint in `render.yaml` (free plan, Node 22, `npm ci 
 Later (P1/P2): finish translating the remaining screens, expert verification and booking, payments and transport providers, field-photo data for the disease model.
 
 ## Decisions
+- 2026-12-11: Leaf model extended to rice, wheat, cotton, sugarcane and black gram with CC BY 4.0 Mendeley datasets; crops without a model get an opt-in Gemini photo look, labelled as a general AI model and never a diagnosis.
 
 - 2026-12-11: Keep MongoDB (already working); Supabase is retired.
 - 2026-12-12: UI refresh brings back the look of the August 2026 prototype (greeting, tinted action tiles, farm hero card, console stat cards, tables and charts) but every value comes from real records. The prototype's demo data (src/data/app.ts) stays removed. Consoles live in src/dashboards/Portal.tsx.

@@ -13,3 +13,28 @@ export async function searchPlaces(query: string, signal?: AbortSignal): Promise
     .map((place) => ({ id: place.id, lat: place.latitude, lon: place.longitude,
       label: [place.name, place.admin1, place.country].filter(Boolean).join(", ") }));
 }
+
+type ReverseResult = {
+  city?: string; locality?: string; principalSubdivision?: string; countryName?: string;
+  localityInfo?: { administrative?: { name?: string; adminLevel?: number }[] };
+};
+
+/**
+ * Names the place at the device's own GPS position (village or town, district, state).
+ * Uses BigDataCloud's free client-side reverse geocoding, which needs no key and is meant
+ * for exactly this: a browser looking up its own current location.
+ */
+export async function nameForPosition(lat: number, lon: number, signal?: AbortSignal): Promise<string | null> {
+  const params = new URLSearchParams({ latitude: lat.toFixed(5), longitude: lon.toFixed(5), localityLanguage: "en" });
+  const data = await getJson<ReverseResult>(`https://api.bigdatacloud.net/data/reverse-geocode-client?${params}`, { signal, timeoutMs: 8000 });
+  const admin = data.localityInfo?.administrative || [];
+  const district = admin.find((item) => item.adminLevel === 5)?.name;
+  const place = data.locality || data.city;
+  const parts = [place, district, data.principalSubdivision || data.countryName]
+    .map((part) => part?.trim())
+    .filter((part, index, all): part is string => !!part && all.indexOf(part) === index);
+  return parts.length ? parts.join(", ").slice(0, 120) : null;
+}
+
+/** Labels saved before place names were looked up look like "Current location (20.75, 78.60)". */
+export const isCoordinateLabel = (label: string) => /^Current location \(-?\d/.test(label);

@@ -1,111 +1,46 @@
-import { useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
-import { Languages, MessageCircle, Phone, Star, Video } from "lucide-react";
-import { Card, ScreenHeader, Tag } from "@/components/ui";
-import { PressableCard } from "@/motion/Pressable";
-import { gentle } from "@/motion/springs";
-import { experts } from "@/data/app";
-import { cn } from "@/lib/cn";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { MapPin, UserRound } from "lucide-react";
+import { Card, ScreenHeader } from "@/components/ui";
+import { useAccount } from "@/hooks/useAccount";
+import { api } from "@/services/shared";
+import type { Expert } from "@/services/shared";
 
 export default function Experts() {
-  const navigate = useNavigate();
+  const { user, loading } = useAccount();
+  const [experts, setExperts] = useState<Expert[] | null>(null);
+  const [error, setError] = useState("");
+  const [query, setQuery] = useState("");
 
-  return (
-    <div className="min-h-dvh">
-      <ScreenHeader title="Agricultural experts" subtitle="Real people, not just AI" />
+  useEffect(() => {
+    if (!user) return;
+    let active = true;
+    void api<{ experts: Expert[] }>("experts").then(({ experts }) => { if (active) setExperts(experts); }).catch((failure) => { if (active) setError(failure instanceof Error ? failure.message : "Could not load experts."); });
+    return () => { active = false; };
+  }, [user]);
 
-      <div className="px-5 pb-32">
-        <Card className="bg-gradient-to-r from-wash to-cream shadow-none">
-          <p className="font-display text-[16px] font-extrabold text-canopy">
-            When the AI is not sure, a human is
-          </p>
-          <p className="mt-1 text-[13px] leading-snug text-muted">
-            Low-confidence scans are sent to an expert automatically. You can also reach one
-            yourself, any time.
-          </p>
-        </Card>
+  const needle = query.trim().toLowerCase();
+  const shown = (experts || []).filter((expert) => !needle || [expert.name, ...Object.values(expert.expertProfile)].join(" ").toLowerCase().includes(needle));
 
-        <div className="mt-5 flex flex-col gap-3.5">
-          {experts.map((e, i) => (
-            <motion.div
-              key={e.id}
-              initial={{ opacity: 0, y: 18 }}
-              animate={{ opacity: 1, y: 0 }}
-              transition={{ delay: i * 0.07, ...gentle }}
-            >
-              <PressableCard
-                onClick={() => navigate(`/experts/${e.id}`)}
-                className="w-full rounded-[26px] bg-surface p-4 shadow-soft"
-              >
-                <div className="flex gap-3.5">
-                  <div className="relative shrink-0">
-                    <span
-                      className="grid h-16 w-16 place-items-center rounded-[20px] font-display text-[22px] font-extrabold text-white"
-                      style={{ background: e.hue }}
-                    >
-                      {e.name.split(" ").slice(-1)[0][0]}
-                    </span>
-                    {e.online && (
-                      <motion.span
-                        className="absolute -bottom-1 -right-1 h-4 w-4 rounded-full bg-sprout ring-[3px] ring-white"
-                        animate={{ scale: [1, 1.18, 1] }}
-                        transition={{ duration: 2, repeat: Infinity }}
-                      />
-                    )}
-                  </div>
-
-                  <div className="min-w-0 flex-1">
-                    <p className="truncate font-display text-[17px] font-extrabold leading-tight text-canopy">
-                      {e.name}
-                    </p>
-                    <p className="mt-0.5 text-[12.5px] text-muted">{e.qual}</p>
-                    <p className="mt-1 text-[13px] font-semibold text-leaf-dark">{e.spec}</p>
-
-                    <div className="mt-2 flex flex-wrap items-center gap-2">
-                      <Tag tone="wash">
-                        <Star className="h-3.5 w-3.5 fill-sun text-sun" /> {e.rating} · {e.reviews}
-                      </Tag>
-                      <Tag tone="soil">{e.years} yrs</Tag>
-                      <Tag tone={e.fee === 0 ? "wash" : "sun"}>
-                        {e.fee === 0 ? "Free" : `₹${e.fee}`}
-                      </Tag>
-                    </div>
-
-                    <div className="mt-2 flex items-center gap-1.5 text-[12px] text-muted">
-                      <Languages className="h-3.5 w-3.5" />
-                      {e.languages.join(" · ")}
-                    </div>
-                  </div>
-                </div>
-
-                <div className="mt-3.5 grid grid-cols-3 gap-2">
-                  {[
-                    { icon: MessageCircle, label: "Chat" },
-                    { icon: Phone, label: "Voice" },
-                    { icon: Video, label: "Video" },
-                  ].map((c) => (
-                    <span
-                      key={c.label}
-                      className={cn(
-                        "flex items-center justify-center gap-1.5 rounded-xl py-2.5 text-[12.5px] font-bold",
-                        e.online ? "bg-wash text-leaf-dark" : "bg-cream text-muted",
-                      )}
-                    >
-                      <c.icon className="h-3.5 w-3.5" /> {c.label}
-                    </span>
-                  ))}
-                </div>
-
-                {!e.online && (
-                  <p className="mt-2.5 text-center text-[12px] text-muted">
-                    Offline — next available tomorrow 10 AM
-                  </p>
-                )}
-              </PressableCard>
-            </motion.div>
-          ))}
-        </div>
-      </div>
+  return <div className="min-h-dvh text-canopy">
+    <ScreenHeader title="Agricultural experts" subtitle="Experts registered on Smart Farmer AI" />
+    <div className="px-5 pb-32">
+      {loading ? <p className="mt-4 text-sm text-muted">Loading…</p> : !user ? <Card className="mt-4"><p className="text-sm">Sign in to see the expert directory.</p><Link to="/workspace" className="mt-3 inline-block font-bold text-leaf underline">Sign in</Link></Card> : <>
+        <input value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Search experts" placeholder="Search by crop, district, language…" className="mt-4 w-full rounded-2xl bg-surface p-4" />
+        {error && <p role="alert" className="mt-3 text-sm text-clay">{error}</p>}
+        {experts && experts.length === 0 && <Card className="mt-4"><p className="text-sm">No experts have joined the directory yet. Expert accounts can add a profile from their portal. You can still send a request to all experts.</p><Link to="/scan" className="mt-3 inline-block font-bold text-leaf underline">Request a review</Link></Card>}
+        <div className="mt-4 grid gap-3">{shown.map((expert) => <Card key={expert.id}>
+          <div className="flex items-start gap-3"><span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-wash text-leaf"><UserRound className="h-5 w-5" /></span><div className="min-w-0">
+            <p className="font-display text-lg font-extrabold">{expert.name}</p>
+            <p className="text-sm font-bold">{expert.expertProfile.specialization}</p>
+            <p className="mt-1 flex items-center gap-1 text-xs text-muted"><MapPin className="h-3 w-3" />{expert.expertProfile.district}{expert.expertProfile.languages ? ` · ${expert.expertProfile.languages}` : ""}</p>
+            {expert.expertProfile.crops && <p className="mt-1 text-xs">Crops: {expert.expertProfile.crops}</p>}
+            {expert.expertProfile.bio && <p className="mt-2 text-sm">{expert.expertProfile.bio}</p>}
+            <Link to={`/scan?expert=${encodeURIComponent(expert.id)}`} className="mt-3 inline-block text-sm font-bold text-leaf underline">Ask {expert.name}</Link>
+          </div></div>
+        </Card>)}</div>
+        <p className="mt-4 text-xs text-muted">Profiles are written by the experts themselves. Smart Farmer AI has not verified their qualifications.</p>
+      </>}
     </div>
-  );
+  </div>;
 }

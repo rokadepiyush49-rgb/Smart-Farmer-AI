@@ -2,8 +2,8 @@ import { useState } from "react";
 import type { ReactNode } from "react";
 import { Link } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
-import { Bell, Menu, Search, Smartphone, X } from "lucide-react";
-import { gentle, press } from "@/motion/springs";
+import { Menu, Smartphone, X } from "lucide-react";
+import { gentle } from "@/motion/springs";
 import { cn } from "@/lib/cn";
 
 export type NavItem = { key: string; label: string; icon: React.ElementType; badge?: number };
@@ -135,23 +135,7 @@ export function DashboardLayout({
             <Menu className="h-5 w-5 text-canopy" />
           </button>
 
-          <div className="flex min-w-0 flex-1 items-center gap-2 rounded-2xl bg-white px-3.5 py-2.5 shadow-soft sm:max-w-sm">
-            <Search className="h-4 w-4 shrink-0 text-muted" />
-            <input
-              placeholder="Search…"
-              className="min-w-0 flex-1 bg-transparent text-[14px] text-canopy outline-none placeholder:text-muted"
-            />
-          </div>
-
-          <motion.button
-            whileTap={{ scale: 0.94 }}
-            transition={press}
-            className="relative grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white shadow-soft"
-            aria-label="Notifications"
-          >
-            <Bell className="h-[18px] w-[18px] text-canopy" />
-            <span className="absolute right-2.5 top-2.5 h-2 w-2 rounded-full bg-clay ring-2 ring-white" />
-          </motion.button>
+          <p className="min-w-0 flex-1 truncate text-sm font-bold text-canopy">{role}</p>
 
           <div className="flex shrink-0 items-center gap-2.5 rounded-2xl bg-white py-1.5 pl-1.5 pr-3.5 shadow-soft">
             <span
@@ -351,14 +335,14 @@ export function DonutChart({
   const total = segments.reduce((s, x) => s + x.value, 0);
   const r = size / 2 - 16;
   const c = 2 * Math.PI * r;
-  let offset = 0;
 
   return (
     <div className="flex flex-wrap items-center gap-6">
       <svg width={size} height={size} className="-rotate-90 shrink-0">
-        {segments.map((s) => {
+        {segments.map((s, index) => {
           const len = (s.value / total) * c;
-          const el = (
+          const offset = segments.slice(0, index).reduce((sum, segment) => sum + (segment.value / total) * c, 0);
+          return (
             <motion.circle
               key={s.label}
               cx={size / 2}
@@ -374,8 +358,6 @@ export function DonutChart({
               transition={{ duration: 0.9, ease: [0.22, 1, 0.36, 1] }}
             />
           );
-          offset += len;
-          return el;
         })}
       </svg>
       <div className="flex flex-col gap-2.5">

@@ -1,0 +1,24 @@
+# Render Blueprint for Smart Farmer AI (free web service). See DEPLOY.md.
+services:
+  - type: web
+    name: smart-farmer-ai
+    runtime: node
+    plan: free
+    buildCommand: npm ci --include=dev && npm run build
+    startCommand: npm start
+    healthCheckPath: /api/recommend/crop
+    envVars:
+      - key: NODE_VERSION
+        value: "22"
+      - key: NODE_ENV
+        value: production
+      - key: HOST
+        value: 0.0.0.0
+      - key: TRUST_PROXY
+        value: "1"
+      - key: MONGODB_DATABASE
+        value: smart_farmer_ai
+      - key: MONGODB_URI
+        sync: false
+      - key: GEMINI_API_KEY
+        sync: false

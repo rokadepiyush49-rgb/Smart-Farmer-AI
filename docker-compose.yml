@@ -1,0 +1,20 @@
+# Optional: a reproducible local MongoDB for Smart Farmer AI.
+# Use this OR the MongoDB Windows service, not both (they share port 27017).
+#   npm run db:up     start MongoDB in Docker
+#   npm run db:down   stop it (data is kept in the mongodb-data volume)
+services:
+  mongodb:
+    image: mongo:8.0
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27017:27017"
+    volumes:
+      - mongodb-data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping').ok"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+volumes:
+  mongodb-data:

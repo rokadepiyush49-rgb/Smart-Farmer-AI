@@ -1,216 +1,87 @@
-import { useNavigate } from "react-router-dom";
-import { motion } from "motion/react";
-import {
-  CalendarDays, CheckCircle2, ClipboardList, Droplets, Layers, MapPin,
-  Ruler, ScanLine, Shield, Sprout, Store, Wheat,
-} from "lucide-react";
-import { Card, Rise, RiseGroup, SectionTitle, Tag } from "@/components/ui";
-import { CropGlyph } from "@/components/CropGlyph";
-import { Pressable, PressableCard } from "@/motion/Pressable";
-import { gentle, pop } from "@/motion/springs";
-import { farmer } from "@/data/app";
-import { cn } from "@/lib/cn";
+import { useEffect, useState } from "react";
+import { Link } from "react-router-dom";
+import { Card } from "@/components/ui";
+import { Pressable } from "@/motion/Pressable";
+import { useAccount } from "@/hooks/useAccount";
+import { api } from "@/services/shared";
+import { useLanguage } from "@/i18n/context";
 
-const lifecycle = [
-  { label: "Plan", icon: ClipboardList },
-  { label: "Grow", icon: Sprout },
-  { label: "Protect", icon: Shield },
-  { label: "Harvest", icon: Wheat },
-  { label: "Sell", icon: Store },
-];
-
-const activities = [
-  { done: true, label: "Sowing completed", date: "18 Nov", note: "HD-2967 variety, 40 kg/acre" },
-  { done: true, label: "First irrigation", date: "3 Dec", note: "Crown root initiation stage" },
-  { done: true, label: "Nitrogen first split", date: "5 Dec", note: "Urea 45 kg/acre" },
-  { done: false, label: "Nitrogen second split", date: "Due this week", note: "Urea 40 kg/acre after irrigation" },
-  { done: false, label: "Second irrigation", date: "Due Thursday", note: "About 22 mm" },
-];
+type FarmDetails = { village: string; area: string; soil: string; crop: string; previousCrop: string; sownOn: string; irrigation: string; soilPh: string; soilTestDate: string; soilN: string; soilP: string; soilK: string };
+const empty: FarmDetails = { village: "", area: "", soil: "", crop: "", previousCrop: "", sownOn: "", irrigation: "", soilPh: "", soilTestDate: "", soilN: "", soilP: "", soilK: "" };
+const nutrients = [["soilN", "farm.soilN"], ["soilP", "farm.soilP"], ["soilK", "farm.soilK"]] as const;
+const text = (value: number | null | undefined) => (value == null ? "" : String(value));
 
 export default function Farm() {
-  const navigate = useNavigate();
+  const { user, loading, error } = useAccount();
+  const { t } = useLanguage();
+  const [details, setDetails] = useState<FarmDetails>(empty);
+  const [message, setMessage] = useState("");
+  const [busy, setBusy] = useState(false);
 
-  return (
-    <div className="px-5 pt-6 pb-32">
-      <h1 className="font-display text-[26px] font-extrabold leading-tight text-canopy">My farm</h1>
-      <p className="mt-1 flex items-center gap-1.5 text-[13.5px] font-semibold text-leaf-dark">
-        <MapPin className="h-3.5 w-3.5" /> {farmer.district}
-      </p>
+  useEffect(() => {
+    const farm = user?.farm;
+    queueMicrotask(() => setDetails(farm ? { ...empty, ...farm, area: String(farm.area), soilPh: text(farm.soilPh), soilN: text(farm.soilN), soilP: text(farm.soilP), soilK: text(farm.soilK) } : empty));
+  }, [user]);
 
-      {/* ------------------------------------------------------- hero card */}
-      <Card className="mt-5 bg-gradient-to-br from-canopy to-[#17604A] text-white">
-        <div className="flex items-center gap-4">
-          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-[20px] bg-white/12">
-            <CropGlyph crop={farmer.currentCrop} className="h-10 w-10" />
-          </span>
-          <div className="flex-1">
-            <Tag tone="canopy" className="bg-white/15 text-white">Current crop</Tag>
-            <p className="mt-1.5 font-display text-[24px] font-extrabold capitalize leading-tight">
-              {farmer.currentCrop}
-            </p>
-            <p className="text-[13px] text-white/70">
-              Sown {farmer.sownOn} · Harvest around {farmer.expectedHarvest}
-            </p>
-          </div>
-        </div>
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    const area = Number(details.area);
+    if (!Number.isFinite(area) || area <= 0 || area > 100000) { setMessage("Enter a valid land area in acres."); return; }
+    const soilPh = details.soilPh ? Number(details.soilPh) : null;
+    if (soilPh !== null && (!Number.isFinite(soilPh) || soilPh < 0 || soilPh > 14)) { setMessage("Enter a soil pH between 0 and 14."); return; }
+    const soil = Object.fromEntries(nutrients.map(([key]) => [key, details[key] ? Number(details[key]) : null]));
+    if (Object.values(soil).some((value) => value !== null && (!Number.isFinite(value) || value < 0 || value > 2000))) { setMessage("Enter soil N, P and K as numbers from your soil test report."); return; }
+    setBusy(true);
+    try {
+      await api("farm", { farm: { ...details, area, soilPh, ...soil } });
+      setMessage(t("farm.saved"));
+      window.dispatchEvent(new Event("smart-farmer-auth"));
+    } catch (failure) { setMessage(failure instanceof Error ? failure.message : "Could not save farm details."); }
+    finally { setBusy(false); }
+  }
 
-        {/* growth progress: a season told as a single filling bar */}
-        <div className="mt-5">
-          <div className="mb-2 flex justify-between text-[12.5px] font-semibold text-white/75">
-            <span>{farmer.stage} stage</span>
-            <span>38% of season</span>
-          </div>
-          <div className="h-2.5 w-full overflow-hidden rounded-full bg-white/15">
-            <motion.div
-              className="h-full rounded-full bg-sprout"
-              initial={{ width: 0 }}
-              animate={{ width: "38%" }}
-              transition={{ duration: 1.1, ease: [0.22, 1, 0.36, 1], delay: 0.2 }}
-            />
-          </div>
-        </div>
+  return <div className="px-5 pt-6 pb-32 text-canopy">
+    <h1 className="font-display text-[26px] font-extrabold">{t("farm.title")}</h1>
+    {loading && <p className="mt-3 text-sm text-muted">{t("farm.loading")}</p>}
+    {error && <p role="alert" className="mt-3 text-sm text-clay">{error}</p>}
+    {!loading && !user && <Card className="mt-5"><p className="text-sm">{t("farm.signIn")}</p><Link to="/workspace" className="mt-3 inline-block font-bold text-leaf underline">{t("profile.signInLink")}</Link></Card>}
+    {user && <>
+      <p className="mt-1 text-sm text-muted">{user.name}{user.farm?.village ? ` · ${user.farm.village}` : ""}</p>
+      <Card className="mt-5">
+        <h2 className="font-display text-lg font-extrabold">{t("farm.details")}</h2>
+        <p className="mt-1 text-sm text-muted">{t("farm.detailsNote")}</p>
+        <form onSubmit={save} className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {([
+            ["village", "farm.village", "text"], ["area", "farm.area", "number"],
+            ["soil", "farm.soil", "text"], ["crop", "farm.crop", "text"],
+            ["previousCrop", "farm.previousCrop", "text"], ["sownOn", "farm.sownOn", "date"],
+          ] as const).map(([key, label, type]) => <label key={key} className="grid gap-1 text-sm font-bold">{t(label)}
+            <input type={type} required min={type === "number" ? "0.01" : undefined} step={type === "number" ? "0.01" : undefined} maxLength={type === "text" ? 80 : undefined} value={details[key]} onChange={(event) => setDetails({ ...details, [key]: event.target.value })} className="rounded-xl bg-cream p-3 font-normal" />
+          </label>)}
+          <label className="grid gap-1 text-sm font-bold">{t("farm.irrigation")}
+            <input value={details.irrigation} maxLength={100} onChange={(event) => setDetails({ ...details, irrigation: event.target.value })} className="rounded-xl bg-cream p-3 font-normal" />
+          </label>
+          <label className="grid gap-1 text-sm font-bold">{t("farm.soilPh")}
+            <input type="number" min="0" max="14" step="0.1" value={details.soilPh} onChange={(event) => setDetails({ ...details, soilPh: event.target.value })} className="rounded-xl bg-cream p-3 font-normal" />
+          </label>
+          <label className="grid gap-1 text-sm font-bold">{t("farm.soilTestDate")}
+            <input type="date" max={new Date().toISOString().slice(0, 10)} value={details.soilTestDate} onChange={(event) => setDetails({ ...details, soilTestDate: event.target.value })} className="rounded-xl bg-cream p-3 font-normal" />
+          </label>
+          {nutrients.map(([key, label]) => <label key={key} className="grid gap-1 text-sm font-bold">{t(label)}
+            <input type="number" min="0" max="2000" step="any" value={details[key]} onChange={(event) => setDetails({ ...details, [key]: event.target.value })} className="rounded-xl bg-cream p-3 font-normal" />
+          </label>)}
+          <p className="text-xs text-muted sm:col-span-2">Copy soil values exactly as printed on your Soil Health Card or lab report. They are used by the crop match on <Link to="/recommend" className="font-bold text-leaf underline">Plan next crop</Link>.</p>
+          <Pressable type="submit" className="sm:col-span-2" disabled={busy}>{busy ? t("farm.saving") : t("farm.save")}</Pressable>
+        </form>
+        {message && <p role="status" className="mt-3 text-sm text-leaf">{message}</p>}
       </Card>
-
-      {/* ------------------------------------------------------- lifecycle */}
-      <div className="mt-7">
-        <SectionTitle title="Season lifecycle" />
-        <Card className="px-4 py-5">
-          <div className="flex items-start justify-between">
-            {lifecycle.map((s, i) => {
-              const done = i < farmer.stageIndex;
-              const active = i === farmer.stageIndex;
-              return (
-                <div key={s.label} className="relative flex flex-1 flex-col items-center">
-                  {i < lifecycle.length - 1 && (
-                    <div className="absolute left-1/2 top-6 h-[3px] w-full bg-hair">
-                      <motion.div
-                        className="h-full bg-leaf"
-                        initial={{ width: 0 }}
-                        animate={{ width: done ? "100%" : "0%" }}
-                        transition={{ delay: 0.3 + i * 0.12, duration: 0.5 }}
-                      />
-                    </div>
-                  )}
-                  <motion.span
-                    initial={{ scale: 0.6, opacity: 0 }}
-                    animate={{ scale: 1, opacity: 1 }}
-                    transition={{ delay: 0.15 + i * 0.09, ...pop }}
-                    className={cn(
-                      "relative z-10 grid h-12 w-12 place-items-center rounded-2xl",
-                      done && "bg-leaf text-white",
-                      active && "bg-sun text-canopy",
-                      !done && !active && "bg-cream text-muted",
-                    )}
-                  >
-                    {active && (
-                      <motion.span
-                        className="absolute inset-0 rounded-2xl border-2 border-sun"
-                        animate={{ scale: [1, 1.3], opacity: [0.7, 0] }}
-                        transition={{ duration: 1.9, repeat: Infinity, ease: "easeOut" }}
-                      />
-                    )}
-                    <s.icon className="h-5 w-5" />
-                  </motion.span>
-                  <span
-                    className={cn(
-                      "mt-2 text-[11.5px] font-bold",
-                      active ? "text-canopy" : done ? "text-leaf" : "text-muted",
-                    )}
-                  >
-                    {s.label}
-                  </span>
-                </div>
-              );
-            })}
-          </div>
-        </Card>
-      </div>
-
-      {/* ------------------------------------------------------ farm facts */}
-      <div className="mt-7">
-        <SectionTitle title="Farm details" action="Edit" />
-        <RiseGroup className="grid grid-cols-2 gap-3">
-          {[
-            { icon: Ruler, label: "Land area", value: `${farmer.landAcres} acres` },
-            { icon: Layers, label: "Soil type", value: farmer.soil },
-            { icon: Wheat, label: "Previous crop", value: farmer.previousCrop },
-            { icon: CalendarDays, label: "Crop stage", value: farmer.stage },
-          ].map((f) => (
-            <Rise key={f.label}>
-              <Card className="h-full p-4">
-                <f.icon className="h-5 w-5 text-leaf" />
-                <p className="mt-2.5 text-[11.5px] font-bold uppercase tracking-wide text-muted">
-                  {f.label}
-                </p>
-                <p className="mt-0.5 font-display text-[15px] font-extrabold leading-tight text-canopy">
-                  {f.value}
-                </p>
-              </Card>
-            </Rise>
-          ))}
-        </RiseGroup>
-      </div>
-
-      {/* ------------------------------------------------------ activities */}
-      <div className="mt-7">
-        <SectionTitle title="Farming activities" />
-        <Card className="py-3">
-          {activities.map((a, i) => (
-            <motion.div
-              key={a.label}
-              initial={{ opacity: 0, x: -12 }}
-              animate={{ opacity: 1, x: 0 }}
-              transition={{ delay: i * 0.06, ...gentle }}
-              className="flex items-start gap-3 border-b border-hair py-3 last:border-0"
-            >
-              <span
-                className={cn(
-                  "mt-0.5 grid h-7 w-7 shrink-0 place-items-center rounded-full",
-                  a.done ? "bg-wash" : "bg-sun-wash",
-                )}
-              >
-                {a.done ? (
-                  <CheckCircle2 className="h-4.5 w-4.5 text-leaf" />
-                ) : (
-                  <Droplets className="h-4 w-4 text-[#9a6608]" />
-                )}
-              </span>
-              <div className="flex-1">
-                <p
-                  className={cn(
-                    "text-[14.5px] font-bold",
-                    a.done ? "text-muted line-through" : "text-canopy",
-                  )}
-                >
-                  {a.label}
-                </p>
-                <p className="text-[12.5px] text-muted">{a.note}</p>
-              </div>
-              <span className="shrink-0 text-[12px] font-semibold text-muted">{a.date}</span>
-            </motion.div>
-          ))}
-        </Card>
-      </div>
-
-      <div className="mt-6 grid grid-cols-2 gap-3">
-        <Pressable variant="tonal" size="lg" onClick={() => navigate("/scan")}>
-          <ScanLine className="h-4.5 w-4.5" /> Scan crop
-        </Pressable>
-        <Pressable size="lg" onClick={() => navigate("/market")}>
-          <Store className="h-4.5 w-4.5" /> Sell crop
-        </Pressable>
-      </div>
-
-      <PressableCard
-        onClick={() => navigate("/orders/SF-2481")}
-        className="mt-3 w-full rounded-[24px] bg-surface p-4 shadow-soft"
-      >
-        <p className="text-[12px] font-bold uppercase tracking-wide text-muted">Active order</p>
-        <p className="mt-1 font-display text-[16px] font-extrabold text-canopy">
-          Wheat · Anandvan Foods · 8 tons
-        </p>
-        <p className="mt-0.5 text-[13px] text-leaf">In transit — track your order →</p>
-      </PressableCard>
-    </div>
-  );
+      {user.farm && <Card className="mt-4">
+        <h2 className="font-display text-lg font-extrabold">{t("farm.savedRecord")}</h2>
+        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm">
+          {[["Village", user.farm.village], ["Area", `${user.farm.area} acres`], ["Soil", user.farm.soil], ["Current crop", user.farm.crop], ["Previous crop", user.farm.previousCrop], ["Sowing date", user.farm.sownOn], ["Water source", user.farm.irrigation], ["Measured soil pH", user.farm.soilPh], ["Soil test date", user.farm.soilTestDate], ["Soil N", user.farm.soilN], ["Soil P", user.farm.soilP], ["Soil K", user.farm.soilK]].map(([label, value]) => <div key={label}><dt className="text-muted">{label}</dt><dd className="font-bold">{value === "" || value == null ? t("farm.notProvided") : value}</dd></div>)}
+        </dl>
+      </Card>}
+      <div className="mt-4 flex gap-4 text-sm font-bold text-leaf"><Link to="/scan" className="underline">{t("farm.requestReview")}</Link><Link to="/workspace" className="underline">{t("farm.offersLink")}</Link></div>
+    </>}
+  </div>;
 }

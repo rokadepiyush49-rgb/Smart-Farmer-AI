@@ -1,6 +1,6 @@
 import { motion, useReducedMotion } from "motion/react";
 import type { HTMLMotionProps } from "motion/react";
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { press } from "./springs";
 import { cn } from "@/lib/cn";
@@ -60,6 +60,16 @@ export function Pressable({
   const reduce = useReducedMotion();
   const [ripples, setRipples] = useState<Ripple[]>([]);
   const seed = useRef(0);
+  const timers = useRef(new Set<number>());
+
+  // A press that navigates away leaves its cleanup timer pending — drop them all.
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      pending.forEach(window.clearTimeout);
+      pending.clear();
+    };
+  }, []);
 
   const handlePointerDown = useCallback<NonNullable<PressableProps["onPointerDown"]>>(
     (event) => {
@@ -71,10 +81,11 @@ export function Pressable({
         ...r,
         { id, x: event.clientX - rect.left, y: event.clientY - rect.top },
       ]);
-      window.setTimeout(
-        () => setRipples((r) => r.filter((item) => item.id !== id)),
-        520,
-      );
+      const timer = window.setTimeout(() => {
+        timers.current.delete(timer);
+        setRipples((r) => r.filter((item) => item.id !== id));
+      }, 520);
+      timers.current.add(timer);
     },
     [onPointerDown, ripple, reduce],
   );

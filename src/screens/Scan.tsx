@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
-import { Camera } from "lucide-react";
+import { Camera, ImageIcon, Leaf, Sun } from "lucide-react";
+import { motion, useReducedMotion } from "motion/react";
 import { Card, ScreenHeader } from "@/components/ui";
 import { Pressable } from "@/motion/Pressable";
 import { api } from "@/services/shared";
@@ -22,9 +23,12 @@ export default function Scan() {
   const [pixels, setPixels] = useState("");
   const [check, setCheck] = useState<LeafCheck | null>(null);
   const [checkNote, setCheckNote] = useState("");
+  const [preview, setPreview] = useState("");
+  const reduce = useReducedMotion();
 
   async function choosePhoto(file: File | null) {
-    setPhoto(file); setPixels(""); setCheck(null); setCheckNote("");
+    setPhoto(file); setPixels(""); setStatus("");
+    setPreview((old) => { if (old) URL.revokeObjectURL(old); return file && file.type.startsWith("image/") ? URL.createObjectURL(file) : ""; }); setCheck(null); setCheckNote("");
     if (!file || !file.type.startsWith("image/")) return;
     try {
       const prepared = await leafPixels(file);
@@ -39,7 +43,7 @@ export default function Scan() {
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!photo) return;
+    if (!photo) { setStatus("Take or choose a leaf photo first."); return; }
     const formElement = event.currentTarget;
     const form = new FormData(formElement);
     const crop = String(form.get("crop") || "").trim();
@@ -59,6 +63,7 @@ export default function Scan() {
       const result = await api<{ aiReview: string | null }>("consultations", { crop, issue, photo: image, leafPixels: pixels || undefined, expert_id: expertId || undefined, aiConsent: form.get("aiConsent") === "on" });
       formElement.reset();
       setPhoto(null);
+      setPreview("");
       setPixels("");
       setCheck(null);
       setReview(result.aiReview || "");
@@ -72,18 +77,30 @@ export default function Scan() {
     <div className="min-h-dvh">
       <ScreenHeader title={t("scan.title")} subtitle={t("scan.subtitle")} />
       <div className="px-5 pb-32">
-        <Card className="mt-3 bg-gradient-to-b from-wash to-cream text-center">
-          <Camera className="mx-auto h-16 w-16 text-leaf" />
-          <h2 className="mt-4 font-display text-xl font-extrabold text-canopy">{t("scan.heroTitle")}</h2>
+        <div className="mt-3 rounded-[28px] bg-gradient-to-b from-wash to-cream p-5 text-center">
+          <div className="relative mx-auto grid aspect-square w-full max-w-[220px] place-items-center overflow-hidden rounded-[28px] border-[3px] border-dashed border-leaf/30">
+            {preview ? <img src={preview} alt="Chosen leaf" className="h-full w-full object-cover" /> : <span className="grid h-[72%] w-[72%] place-items-center rounded-full bg-wash-deep/60"><LeafArt /></span>}
+            {checkNote === "Checking the leaf…" && !reduce && <motion.span className="absolute inset-x-0 h-[3px] bg-sprout shadow-[0_0_16px_4px_rgba(52,199,123,0.9)]" animate={{ top: ["6%", "92%", "6%"] }} transition={{ duration: 2.4, repeat: Infinity, ease: "easeInOut" }} />}
+          </div>
+          <h2 className="mt-5 font-display text-[22px] font-extrabold leading-tight text-canopy">{t("scan.heroTitle")}</h2>
           <p className="mt-2 text-sm text-muted">{t("scan.heroText")}</p>
-        </Card>
+          <div className="mt-4 grid grid-cols-3 gap-2">{[{ icon: Sun, label: "Good light" }, { icon: Leaf, label: "One leaf" }, { icon: Camera, label: "Close up" }].map(({ icon: Icon, label }) => <div key={label} className="rounded-2xl bg-surface px-1 py-3 shadow-soft"><Icon className="mx-auto h-4.5 w-4.5 text-leaf" /><p className="mt-1.5 text-[12px] font-bold text-canopy">{label}</p></div>)}</div>
+        </div>
         <form onSubmit={submit} className="mt-5 grid gap-3">
           <label className="grid gap-1 text-sm font-bold text-canopy">{t("scan.crop")}
-            <input name="crop" required maxLength={60} className="rounded-2xl bg-surface p-4" />
+            <input name="crop" required maxLength={60} className="rounded-2xl bg-surface p-4 font-normal shadow-soft" />
           </label>
-          <label className="grid gap-1 text-sm font-bold text-canopy">{t("scan.photo")}
-            <input type="file" accept="image/*" capture="environment" required onChange={(event) => void choosePhoto(event.target.files?.[0] || null)} className="rounded-2xl bg-surface p-4 text-sm" />
-          </label>
+          <div className="grid grid-cols-2 gap-2">
+            <label className="flex h-16 cursor-pointer items-center justify-center gap-2 rounded-[20px] bg-leaf px-3 text-[15px] font-bold text-white shadow-[0_10px_24px_-8px_rgba(27,122,69,0.65)] focus-within:ring-4 focus-within:ring-sprout/40">
+              <Camera className="h-5 w-5 shrink-0" />Take photo
+              <input type="file" accept="image/*" capture="environment" onChange={(event) => void choosePhoto(event.target.files?.[0] || null)} className="sr-only" />
+            </label>
+            <label className="flex h-16 cursor-pointer items-center justify-center gap-2 rounded-[20px] bg-wash px-3 text-[15px] font-bold text-leaf-dark focus-within:ring-4 focus-within:ring-sprout/40">
+              <ImageIcon className="h-5 w-5 shrink-0" />Gallery
+              <input type="file" accept="image/*" onChange={(event) => void choosePhoto(event.target.files?.[0] || null)} className="sr-only" />
+            </label>
+          </div>
+          <p className="-mt-1 truncate px-1 text-xs text-muted">{t("scan.photo")}: {photo ? photo.name : "none chosen yet"}</p>
           {checkNote && <p role="status" className="rounded-2xl bg-wash p-3 text-sm text-canopy">{checkNote}</p>}
           {check && <Card>
             <h3 className="font-bold text-canopy">{t("scan.modelTitle")}</h3>
@@ -92,10 +109,10 @@ export default function Scan() {
             <p className="mt-2 text-xs text-muted">Trained on PlantVillage lab photos of single leaves ({Math.round(check.model.heldOutAccuracy * 100)}% correct on held-out lab photos). Real field photos are harder, and it only knows these crops: {check.supportedCrops.join(", ")}. This is not a diagnosis. The result is sent with your request so the expert can check it.</p>
           </Card>}
           <label className="grid gap-1 text-sm font-bold text-canopy">{t("scan.issue")}
-            <textarea name="issue" required maxLength={500} className="min-h-28 rounded-2xl bg-surface p-4" />
+            <textarea name="issue" required maxLength={500} className="min-h-28 rounded-2xl bg-surface p-4 font-normal shadow-soft" />
           </label>
           {experts.length > 0 && <label className="grid gap-1 text-sm font-bold text-canopy">Send to
-            <select value={expertId} onChange={(event) => setExpertId(event.target.value)} className="rounded-2xl bg-surface p-4 font-normal"><option value="">Any available expert</option>{experts.map((expert) => <option key={expert.id} value={expert.id}>{expert.name} · {expert.expertProfile.specialization}</option>)}</select>
+            <select value={expertId} onChange={(event) => setExpertId(event.target.value)} className="rounded-2xl bg-surface p-4 font-normal shadow-soft"><option value="">Any available expert</option>{experts.map((expert) => <option key={expert.id} value={expert.id}>{expert.name} · {expert.expertProfile.specialization}</option>)}</select>
             <Link to="/experts" className="text-xs font-normal text-leaf underline">Browse the expert directory</Link>
           </label>}
           <label className="flex items-start gap-2 text-sm text-canopy"><input name="aiConsent" type="checkbox" className="mt-1" /><span>Also send this photo and description to Gemini for AI observations. The expert and admin can see the result.</span></label>
@@ -108,4 +125,12 @@ export default function Scan() {
       </div>
     </div>
   );
+}
+
+function LeafArt() {
+  return <svg viewBox="0 0 100 100" className="h-[70%] w-[70%]" aria-hidden="true">
+    <defs><linearGradient id="leaf-art" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#34c77b" /><stop offset="1" stopColor="#146036" /></linearGradient></defs>
+    <path d="M50 92c-21-7-34-26-34-48 0-15 9-29 22-36 6 15 18 21 29 28 12 9 17 19 14 31-3 14-15 22-31 25z" fill="url(#leaf-art)" />
+    <path d="M50 92c-4-20-2-40 8-60M52 70c6-4 12-6 19-6M50 54c6-5 12-8 19-9M52 38c4-4 9-7 14-8" stroke="rgba(255,255,255,0.85)" strokeWidth="3" fill="none" strokeLinecap="round" />
+  </svg>;
 }

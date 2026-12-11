@@ -151,7 +151,7 @@ export function DashboardLayout({
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8">
+        <main className="min-w-0 flex-1 px-4 py-6 lg:px-8">
           <AnimatePresence mode="wait">
             <motion.div
               key={active}
@@ -390,7 +390,7 @@ export function Table({
             {columns.map((c) => (
               <th
                 key={c}
-                className="border-b border-hair pb-3 text-left text-[12px] font-bold uppercase tracking-wide text-muted"
+                className="border-b border-hair pb-3 pr-4 text-left text-[12px] font-bold uppercase tracking-wide text-muted"
               >
                 {c}
               </th>
@@ -409,7 +409,7 @@ export function Table({
               {r.map((cell, j) => (
                 <td
                   key={j}
-                  className="border-b border-hair py-3.5 text-[13.5px] text-canopy transition-colors group-hover:bg-cream"
+                  className="border-b border-hair py-3.5 pr-4 text-[13.5px] text-canopy transition-colors group-hover:bg-cream"
                 >
                   {cell}
                 </td>

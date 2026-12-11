@@ -4,8 +4,8 @@ export type ExpertProfile = { specialization: string; district: string; language
 export type Expert = { id: string; name: string; expertProfile: ExpertProfile };
 export type LeafPrediction = { label: string; crop: string; condition: string; healthy: boolean; probability: number };
 export type ModelCheck = { top: LeafPrediction[]; lowConfidence: boolean; model: string; trainedOn: string };
-export type Consultation = { id: string; farmer_id: string; crop: string; issue: string; hasPhoto?: boolean; aiReview?: string | null; modelCheck?: ModelCheck | null; requested_expert_name?: string | null; aiVerdict?: "supported" | "incorrect" | "insufficient" | null; reply: string | null; status: "open" | "answered" };
-export type Listing = { id: string; farmer_id: string; crop: string; quantity: number; price: number; availableFrom?: string | null; location?: string | null; buyer_id: string | null; status: "available" | "ordered" | "completed" };
+export type Consultation = { id: string; farmer_id: string; crop: string; issue: string; hasPhoto?: boolean; aiReview?: string | null; modelCheck?: ModelCheck | null; requested_expert_name?: string | null; aiVerdict?: "supported" | "incorrect" | "insufficient" | null; reply: string | null; status: "open" | "answered"; createdAt?: string; requested_expert_id?: string | null; expert_id?: string | null };
+export type Listing = { id: string; farmer_id: string; crop: string; quantity: number; price: number; availableFrom?: string | null; location?: string | null; buyer_id: string | null; status: "available" | "ordered" | "completed"; createdAt?: string };
 
 export async function api<T>(path: string, data?: object): Promise<T> {
   const response = await fetch(`/api/workflow/${path}`, {

@@ -40,6 +40,12 @@ const en = {
   "scan.issue": "What do you see?", "scan.submit": "Request review", "scan.modelTitle": "Leaf model first check",
   "scan.viewRequests": "View requests and replies",
   "assistant.opening": "Namaskar 🌱 Ask a farming question. For current prices, weather or treatment decisions, check a live source or local expert.",
+  "greet.morning": "Good morning, {name}", "greet.afternoon": "Good afternoon, {name}", "greet.evening": "Good evening, {name}",
+  "home.rainHumidity": "Rain {rain}% · Humidity {humidity}%", "home.daysSince": "Day {days} since sowing",
+  "home.checkTitle": "Check your crop", "home.checkText": "Photo, leaf model check, then advice from an expert.",
+  "home.stepPhoto": "Take a photo", "home.stepModel": "Leaf model checks", "home.stepExpert": "Expert advises", "home.checkButton": "Check my crop",
+  "home.leafModel": "Leaf model", "farm.currentCrop": "Current crop", "farm.edit": "Edit details", "farm.hideForm": "Hide form",
+  "profile.account": "Your account", "profile.appLanguage": "App language",
   "assistant.reply": "Answer in English.",
 };
 export type Key = keyof typeof en;
@@ -77,6 +83,12 @@ const hi: Partial<Record<Key, string>> = {
   "scan.issue": "आपको क्या दिख रहा है?", "scan.submit": "जाँच का अनुरोध भेजें", "scan.modelTitle": "पत्ती मॉडल की शुरुआती जाँच",
   "scan.viewRequests": "अनुरोध और जवाब देखें",
   "assistant.opening": "नमस्कार 🌱 खेती से जुड़ा सवाल पूछें। मौजूदा भाव, मौसम या दवा के फ़ैसले के लिए किसी लाइव स्रोत या स्थानीय विशेषज्ञ से जाँच करें।",
+  "greet.morning": "सुप्रभात, {name}", "greet.afternoon": "नमस्ते, {name}", "greet.evening": "शुभ संध्या, {name}",
+  "home.rainHumidity": "बारिश {rain}% · नमी {humidity}%", "home.daysSince": "बुवाई के बाद दिन {days}",
+  "home.checkTitle": "अपनी फसल जाँचें", "home.checkText": "फोटो, पत्ती मॉडल की जाँच, फिर विशेषज्ञ की सलाह।",
+  "home.stepPhoto": "फोटो लें", "home.stepModel": "पत्ती मॉडल जाँचे", "home.stepExpert": "विशेषज्ञ सलाह दे", "home.checkButton": "मेरी फसल जाँचें",
+  "home.leafModel": "पत्ती मॉडल", "farm.currentCrop": "मौजूदा फसल", "farm.edit": "जानकारी बदलें", "farm.hideForm": "फॉर्म छिपाएँ",
+  "profile.account": "आपका खाता", "profile.appLanguage": "ऐप की भाषा",
   "assistant.reply": "Answer in simple Hindi (Devanagari script).",
 };
 
@@ -113,6 +125,12 @@ const mr: Partial<Record<Key, string>> = {
   "scan.issue": "तुम्हाला काय दिसते?", "scan.submit": "तपासणीची विनंती पाठवा", "scan.modelTitle": "पान मॉडेलची प्राथमिक तपासणी",
   "scan.viewRequests": "विनंत्या आणि उत्तरे पाहा",
   "assistant.opening": "नमस्कार 🌱 शेतीविषयी प्रश्न विचारा. सध्याचे भाव, हवामान किंवा औषध फवारणीच्या निर्णयासाठी थेट स्रोत किंवा स्थानिक तज्ज्ञांकडून खात्री करा.",
+  "greet.morning": "सुप्रभात, {name}", "greet.afternoon": "नमस्कार, {name}", "greet.evening": "शुभ संध्याकाळ, {name}",
+  "home.rainHumidity": "पाऊस {rain}% · आर्द्रता {humidity}%", "home.daysSince": "पेरणीनंतर दिवस {days}",
+  "home.checkTitle": "तुमचे पीक तपासा", "home.checkText": "फोटो, पान मॉडेलची तपासणी, मग तज्ज्ञांचा सल्ला.",
+  "home.stepPhoto": "फोटो काढा", "home.stepModel": "पान मॉडेल तपासते", "home.stepExpert": "तज्ज्ञ सल्ला देतात", "home.checkButton": "माझे पीक तपासा",
+  "home.leafModel": "पान मॉडेल", "farm.currentCrop": "सध्याचे पीक", "farm.edit": "माहिती बदला", "farm.hideForm": "फॉर्म लपवा",
+  "profile.account": "तुमचे खाते", "profile.appLanguage": "अ‍ॅपची भाषा",
   "assistant.reply": "Answer in simple Marathi (Devanagari script).",
 };
 

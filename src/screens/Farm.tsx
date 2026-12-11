@@ -1,6 +1,9 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { Card } from "@/components/ui";
+import { CalendarDays, Droplets, FlaskConical, Layers, Leaf, MapPin, Ruler, ScanLine, Sprout, Store, Wheat } from "lucide-react";
+import { Card, Tag } from "@/components/ui";
+import { CropGlyph } from "@/components/CropGlyph";
+import { cropIdFor, daysSince } from "@/lib/crops";
 import { Pressable } from "@/motion/Pressable";
 import { useAccount } from "@/hooks/useAccount";
 import { api } from "@/services/shared";
@@ -17,6 +20,7 @@ export default function Farm() {
   const [details, setDetails] = useState<FarmDetails>(empty);
   const [message, setMessage] = useState("");
   const [busy, setBusy] = useState(false);
+  const [editing, setEditing] = useState(false);
 
   useEffect(() => {
     const farm = user?.farm;
@@ -35,19 +39,60 @@ export default function Farm() {
     try {
       await api("farm", { farm: { ...details, area, soilPh, ...soil } });
       setMessage(t("farm.saved"));
+      setEditing(false);
       window.dispatchEvent(new Event("smart-farmer-auth"));
     } catch (failure) { setMessage(failure instanceof Error ? failure.message : "Could not save farm details."); }
     finally { setBusy(false); }
   }
 
+  const farm = user?.farm;
+  const cropId = cropIdFor(farm?.crop);
+  const day = daysSince(farm?.sownOn);
+  const formOpen = editing || !farm;
+  const facts: { icon: typeof Ruler; label: string; value: string | number | null | undefined; tint: string }[] = farm ? [
+    { icon: Ruler, label: "Land area", value: t("home.acres", { area: farm.area }), tint: "bg-wash text-leaf-dark" },
+    { icon: Layers, label: "Soil type", value: farm.soil, tint: "bg-soil-wash text-soil" },
+    { icon: Wheat, label: "Previous crop", value: farm.previousCrop, tint: "bg-sun-wash text-[#9a6608]" },
+    { icon: Droplets, label: "Water source", value: farm.irrigation, tint: "bg-sky-wash text-sky" },
+    { icon: FlaskConical, label: "Soil pH", value: farm.soilPh, tint: "bg-clay-wash text-clay" },
+    { icon: CalendarDays, label: "Soil test date", value: farm.soilTestDate, tint: "bg-wash text-leaf-dark" },
+  ] : [];
+
   return <div className="px-5 pt-6 pb-32 text-canopy">
     <h1 className="font-display text-[26px] font-extrabold">{t("farm.title")}</h1>
+    {farm?.village ? <p className="mt-1 flex items-center gap-1.5 text-[13px] font-semibold text-leaf-dark"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="break-words">{farm.village}</span></p> : user && <p className="mt-1 text-sm text-muted">{user.name}</p>}
     {loading && <p className="mt-3 text-sm text-muted">{t("farm.loading")}</p>}
-    {error && <p role="alert" className="mt-3 text-sm text-clay">{error}</p>}
+    {error && <p role="alert" className="mt-3 rounded-2xl bg-clay-wash p-3 text-sm text-clay">{error}</p>}
     {!loading && !user && <Card className="mt-5"><p className="text-sm">{t("farm.signIn")}</p><Link to="/workspace" className="mt-3 inline-block font-bold text-leaf underline">{t("profile.signInLink")}</Link></Card>}
     {user && <>
-      <p className="mt-1 text-sm text-muted">{user.name}{user.farm?.village ? ` · ${user.farm.village}` : ""}</p>
-      <Card className="mt-5">
+      {farm && <div className="mt-5 overflow-hidden rounded-[28px] bg-gradient-to-br from-canopy to-[#175943] p-5 text-white shadow-soft">
+        <div className="flex items-center gap-4">
+          <span className="grid h-16 w-16 shrink-0 place-items-center rounded-2xl bg-white/12">{cropId ? <CropGlyph crop={cropId} className="h-10 w-10" /> : <Sprout className="h-8 w-8" />}</span>
+          <div className="min-w-0 flex-1">
+            <Tag tone="canopy" className="mb-1.5 bg-white/15 text-white">{t("farm.currentCrop")}</Tag>
+            <p className="break-words font-display text-[24px] font-extrabold leading-tight">{farm.crop || t("home.cropMissing")}</p>
+            {farm.sownOn && <p className="mt-0.5 text-[13px] text-white/70">{t("home.sown", { date: farm.sownOn })}</p>}
+          </div>
+        </div>
+        {day && <div className="mt-4 flex items-center gap-2 rounded-2xl bg-white/10 px-3.5 py-2.5 text-[13px] font-semibold"><Leaf className="h-4 w-4 text-sprout" />{t("home.daysSince", { days: day })}</div>}
+      </div>}
+
+      {farm && <>
+        <div className="mt-6 flex items-end justify-between px-1"><h2 className="font-display text-[19px] font-extrabold">{t("farm.savedRecord")}</h2><button type="button" onClick={() => setEditing(!editing)} className="text-sm font-semibold text-leaf">{editing ? t("farm.hideForm") : t("farm.edit")}</button></div>
+        <div className="mt-3 grid grid-cols-2 gap-3">
+          {facts.map(({ icon: Icon, label, value, tint }) => <div key={label} className="min-w-0 rounded-[22px] bg-surface p-4 shadow-soft">
+            <span className={`grid h-9 w-9 place-items-center rounded-xl ${tint}`}><Icon className="h-4.5 w-4.5" /></span>
+            <p className="mt-2.5 text-[11px] font-bold uppercase tracking-wide text-muted">{label}</p>
+            <p className="mt-0.5 break-words font-display text-[15px] font-extrabold leading-tight">{value === "" || value == null ? <span className="font-sans text-[13px] font-normal text-muted">{t("farm.notProvided")}</span> : value}</p>
+          </div>)}
+        </div>
+        <div className="mt-3 rounded-[22px] bg-surface p-4 shadow-soft">
+          <p className="text-[11px] font-bold uppercase tracking-wide text-muted">Soil nutrients (N · P · K)</p>
+          <div className="mt-2 grid grid-cols-3 gap-2">{nutrients.map(([key, label]) => <div key={key} className="min-w-0 rounded-2xl bg-cream p-3 text-center"><p className="font-display text-[18px] font-extrabold">{farm[key] ?? "—"}</p><p className="mt-0.5 truncate text-[11px] text-muted">{t(label)}</p></div>)}</div>
+        </div>
+      </>}
+
+      {formOpen && <Card className="mt-5">
         <h2 className="font-display text-lg font-extrabold">{t("farm.details")}</h2>
         <p className="mt-1 text-sm text-muted">{t("farm.detailsNote")}</p>
         <form onSubmit={save} className="mt-4 grid grid-cols-1 gap-3">
@@ -73,15 +118,12 @@ export default function Farm() {
           <p className="text-xs text-muted">Copy soil values exactly as printed on your Soil Health Card or lab report. They are used by the crop match on <Link to="/recommend" className="font-bold text-leaf underline">Plan next crop</Link>.</p>
           <Pressable type="submit" disabled={busy}>{busy ? t("farm.saving") : t("farm.save")}</Pressable>
         </form>
-        {message && <p role="status" className="mt-3 text-sm text-leaf">{message}</p>}
-      </Card>
-      {user.farm && <Card className="mt-4">
-        <h2 className="font-display text-lg font-extrabold">{t("farm.savedRecord")}</h2>
-        <dl className="mt-3 grid grid-cols-2 gap-3 text-sm [&_dd]:break-words [&>div]:min-w-0">
-          {[["Village", user.farm.village], ["Area", `${user.farm.area} acres`], ["Soil", user.farm.soil], ["Current crop", user.farm.crop], ["Previous crop", user.farm.previousCrop], ["Sowing date", user.farm.sownOn], ["Water source", user.farm.irrigation], ["Measured soil pH", user.farm.soilPh], ["Soil test date", user.farm.soilTestDate], ["Soil N", user.farm.soilN], ["Soil P", user.farm.soilP], ["Soil K", user.farm.soilK]].map(([label, value]) => <div key={label}><dt className="text-muted">{label}</dt><dd className="font-bold">{value === "" || value == null ? t("farm.notProvided") : value}</dd></div>)}
-        </dl>
       </Card>}
-      <div className="mt-4 flex gap-4 text-sm font-bold text-leaf"><Link to="/scan" className="underline">{t("farm.requestReview")}</Link><Link to="/workspace" className="underline">{t("farm.offersLink")}</Link></div>
+      {message && <p role="status" className="mt-3 rounded-2xl bg-wash p-3 text-sm text-leaf-dark">{message}</p>}
+      <div className="mt-5 grid grid-cols-2 gap-3">
+        <Link to="/scan" className="flex items-center gap-2 rounded-2xl bg-wash p-4 text-sm font-bold text-leaf-dark"><ScanLine className="h-4.5 w-4.5 shrink-0" />{t("farm.requestReview")}</Link>
+        <Link to="/workspace" className="flex items-center gap-2 rounded-2xl bg-sun-wash p-4 text-sm font-bold text-[#9a6608]"><Store className="h-4.5 w-4.5 shrink-0" />{t("farm.offersLink")}</Link>
+      </div>
     </>}
   </div>;
 }

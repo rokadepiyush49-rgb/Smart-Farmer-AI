@@ -75,6 +75,7 @@ Later (P1/P2): finish translating the remaining screens, expert verification and
 ## Decisions
 
 - 2026-12-11: Keep MongoDB (already working); Supabase is retired.
+- 2026-12-12: UI refresh brings back the look of the August 2026 prototype (greeting, tinted action tiles, farm hero card, console stat cards, tables and charts) but every value comes from real records. The prototype's demo data (src/data/app.ts) stays removed. Consoles live in src/dashboards/Portal.tsx.
 - 2026-12-11: Claude edits files directly in this folder on the team laptop; larger code changes are confirmed with the team first.
 - 2026-12-11: Hosting on Render free + MongoDB Atlas free (team choice).
 - 2026-12-11: Leaf disease model runs in Node through `onnxruntime-node` (team choice over a separate Python service).

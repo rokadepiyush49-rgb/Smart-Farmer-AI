@@ -121,11 +121,11 @@ export function ScreenHeader({
         <ChevronLeft className="h-5 w-5" />
       </Pressable>
       <div className="min-w-0 flex-1">
-        <h1 className="truncate font-display text-[20px] font-extrabold leading-tight">
+        <h1 className="line-clamp-2 break-words font-display text-[20px] font-extrabold leading-tight">
           {title}
         </h1>
         {subtitle && (
-          <p className={cn("truncate text-[13px]", dark ? "text-white/70" : "text-muted")}>
+          <p className={cn("line-clamp-2 text-[13px] leading-snug", dark ? "text-white/70" : "text-muted")}>
             {subtitle}
           </p>
         )}

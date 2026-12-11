@@ -57,7 +57,7 @@ export default function Home() {
       <Card><p className="text-sm text-muted">{t("home.harvestOffers")}</p><p className="font-display text-2xl font-extrabold">{visibleRecords ? visibleRecords.listings.length : "—"}</p></Card>
     </div>}
     <SectionTitle title={t("home.whatNeed")} />
-    <div className="grid grid-cols-2 gap-3">{actions.map(({ to, label, detail, icon: Icon }) => <Link key={to} to={to} className="rounded-[24px] bg-surface p-4 shadow-soft"><span className="mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-wash text-leaf"><Icon className="h-5 w-5" /></span><p className="font-display font-extrabold">{t(label)}</p><p className="mt-1 text-xs text-muted">{t(detail)}</p></Link>)}</div>
+    <div className="grid grid-cols-2 gap-3">{actions.map(({ to, label, detail, icon: Icon }) => <Link key={to} to={to} className="min-w-0 rounded-[24px] bg-surface p-4 shadow-soft last:odd:col-span-2"><span className="mb-3 grid h-11 w-11 place-items-center rounded-2xl bg-wash text-leaf"><Icon className="h-5 w-5" /></span><p className="font-display font-extrabold">{t(label)}</p><p className="mt-1 text-xs text-muted">{t(detail)}</p></Link>)}</div>
     {visibleRecords && visibleRecords.consultations.length > 0 && <div className="mt-6"><SectionTitle title={t("home.latestRequest")} /><Link to="/workspace" className="block rounded-2xl bg-surface p-4 shadow-soft"><p className="font-bold">{visibleRecords.consultations[0].crop}</p><p className="mt-1 text-sm text-muted">{visibleRecords.consultations[0].status === "answered" ? t("home.expertReplied") : t("home.waitingReply")}</p></Link></div>}
   </div>;
 }

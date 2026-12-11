@@ -227,7 +227,7 @@ export function CountUp({
   const reduce = useReducedMotion();
   const [n, setN] = useState(reduce ? to : 0);
   useEffect(() => {
-    if (reduce) return setN(to);
+    if (reduce) return;
     let raf = 0;
     const start = performance.now();
     const tick = (t: number) => {
@@ -241,7 +241,7 @@ export function CountUp({
   return (
     <span className={className}>
       {prefix}
-      {n.toLocaleString("en-IN")}
+      {(reduce ? to : n).toLocaleString("en-IN")}
       {suffix}
     </span>
   );

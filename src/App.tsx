@@ -14,13 +14,16 @@ import Earnings from "@/screens/Earnings";
 import Experts from "@/screens/Experts";
 import ExpertDetail from "@/screens/ExpertDetail";
 import Profile from "@/screens/Profile";
+import NotFound from "@/screens/NotFound";
 import ExpertDashboard from "@/dashboards/ExpertDashboard";
 import FactoryDashboard from "@/dashboards/FactoryDashboard";
 import AdminDashboard from "@/dashboards/AdminDashboard";
+import WorkflowBoard from "@/components/WorkflowBoard";
+import { FarmLocationProvider } from "@/components/FarmLocationProvider";
 
 export default function App() {
   return (
-    <BrowserRouter>
+    <FarmLocationProvider><BrowserRouter>
       <Routes>
         {/* farmer app — mobile first */}
         <Route element={<AppShell />}>
@@ -38,6 +41,10 @@ export default function App() {
           <Route path="experts" element={<Experts />} />
           <Route path="experts/:id" element={<ExpertDetail />} />
           <Route path="profile" element={<Profile />} />
+          <Route path="workspace" element={<div className="px-5 pt-6 pb-32"><WorkflowBoard role="farmer" /></div>} />
+
+          {/* anything unrecognised lands here rather than on a blank screen */}
+          <Route path="*" element={<NotFound />} />
         </Route>
 
         {/* web consoles — desktop first, responsive down to mobile */}
@@ -45,6 +52,6 @@ export default function App() {
         <Route path="/factory" element={<FactoryDashboard />} />
         <Route path="/admin" element={<AdminDashboard />} />
       </Routes>
-    </BrowserRouter>
+    </BrowserRouter></FarmLocationProvider>
   );
 }

@@ -1,5 +1,4 @@
 import { motion, useReducedMotion } from "motion/react";
-import { Plus } from "lucide-react";
 import { CropGlyph } from "./CropGlyph";
 import { crops } from "@/data/app";
 import type { CropId } from "./CropGlyph";
@@ -66,17 +65,6 @@ export function CropSelector({
         );
       })}
 
-      <motion.button
-        whileTap={reduce ? undefined : { scale: 0.92 }}
-        transition={press}
-        className="flex w-[72px] shrink-0 flex-col items-center gap-1.5 outline-none"
-        aria-label="Add another crop"
-      >
-        <span className="grid h-[68px] w-[68px] place-items-center rounded-[22px] border-2 border-dashed border-hair bg-surface/50">
-          <Plus className="h-6 w-6 text-muted" />
-        </span>
-        <span className="text-[12px] font-bold leading-none text-muted">Add</span>
-      </motion.button>
     </div>
   );
 }

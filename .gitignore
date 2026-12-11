@@ -12,6 +12,13 @@ dist
 dist-ssr
 *.local
 
+# Local environment overrides — .env.example is the tracked template
+.env
+.env.*
+!.env.example
+.demo-credentials.local
+.password-reset.local
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -7,10 +7,15 @@
     "dev": "vite",
     "build": "tsc -b && vite build",
     "lint": "oxlint",
+    "test": "node --test server/*.test.mjs",
+    "accounts:seed": "node server/accounts.mjs seed",
+    "accounts:rotate": "node server/accounts.mjs rotate",
+    "accounts:reset": "node server/accounts.mjs reset",
     "preview": "vite preview"
   },
   "dependencies": {
     "lucide-react": "^1.33.0",
+    "mongodb": "^7.10.0",
     "motion": "^13.1.1",
     "react": "^19.2.8",
     "react-dom": "^19.2.8",

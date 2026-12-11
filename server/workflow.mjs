@@ -19,7 +19,7 @@ const loginAttempts = new Map();
 export async function workflowDb() {
   if (database) return database;
   connecting ||= (async () => {
-    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 4000 });
+    const client = new MongoClient(uri, { serverSelectionTimeoutMS: 10_000 });
     await client.connect();
     connection = client;
     const db = client.db(dbName);
@@ -299,6 +299,8 @@ export async function workflowMiddleware(req, res, next) {
     throw bad('Not found.', 404);
   } catch (error) {
     const status = error.status || 503;
+    // Log why the database failed (never the connection string) so hosting logs show the cause.
+    if (!error.status) console.error('MongoDB error:', error?.name || 'Error', '-', String(error?.message || error).replace(/mongodb(\+srv)?:\/\/[^\s@]*@/g, 'mongodb$1://***@'));
     json(res, status, { error: error.status ? error.message : 'MongoDB is unavailable. Check that the MongoDB service is running.' });
   }
 }

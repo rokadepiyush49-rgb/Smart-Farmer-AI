@@ -23,6 +23,9 @@ export type DailyForecast = {
   hi: number;
   lo: number;
   rain: number;
+  /** Expected rain in millimetres. */
+  rainMm: number;
+  uv: number | null;
 };
 
 export type HourlyForecast = {
@@ -30,6 +33,7 @@ export type HourlyForecast = {
   t: string;
   temp: number;
   icon: SkyIcon;
+  rain: number;
 };
 
 export type Advisory = {
@@ -56,7 +60,23 @@ export type WeatherReport = {
   guidance: Advisory[];
   hourly: HourlyForecast[];
   week: DailyForecast[];
+  details: WeatherDetails;
   observedAt: Date;
+};
+
+/** Extra readings for the selected location. Null where Open-Meteo has no value. */
+export type WeatherDetails = {
+  windDirection: string | null;
+  gusts: number | null;
+  pressure: number | null;
+  cloudCover: number | null;
+  precipitationNow: number | null;
+  rainTodayMm: number | null;
+  uvToday: number | null;
+  sunrise: string | null;
+  sunset: string | null;
+  soilMoisture: number | null;
+  soilTemp: number | null;
 };
 
 /* ------------------------------------------------------- WMO code mapping */
@@ -114,12 +134,19 @@ type OpenMeteoResponse = {
     apparent_temperature: number;
     weather_code: number;
     wind_speed_10m: number;
+    wind_direction_10m?: number | null;
+    wind_gusts_10m?: number | null;
+    surface_pressure?: number | null;
+    cloud_cover?: number | null;
+    precipitation?: number | null;
   };
   hourly: {
     time: string[];
     temperature_2m: number[];
     weather_code: number[];
     precipitation_probability: (number | null)[];
+    soil_moisture_0_to_1cm?: (number | null)[];
+    soil_temperature_0cm?: (number | null)[];
   };
   daily: {
     time: string[];
@@ -127,6 +154,10 @@ type OpenMeteoResponse = {
     temperature_2m_max: number[];
     temperature_2m_min: number[];
     precipitation_probability_max: (number | null)[];
+    precipitation_sum?: (number | null)[];
+    uv_index_max?: (number | null)[];
+    sunrise?: string[];
+    sunset?: string[];
   };
 };
 
@@ -136,9 +167,9 @@ function buildUrl(lat: number, lon: number) {
   const params = new URLSearchParams({
     latitude: String(lat),
     longitude: String(lon),
-    current: "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m",
-    hourly: "temperature_2m,weather_code,precipitation_probability",
-    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max",
+    current: "temperature_2m,relative_humidity_2m,apparent_temperature,weather_code,wind_speed_10m,wind_direction_10m,wind_gusts_10m,surface_pressure,cloud_cover,precipitation",
+    hourly: "temperature_2m,weather_code,precipitation_probability,soil_moisture_0_to_1cm,soil_temperature_0cm",
+    daily: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,precipitation_sum,uv_index_max,sunrise,sunset",
     timezone: "auto",
     forecast_days: "7",
   });
@@ -148,6 +179,15 @@ function buildUrl(lat: number, lon: number) {
 /* ------------------------------------------------------------- transforms */
 
 const pct = (v: number | null | undefined) => Math.round(v ?? 0);
+const round1 = (v: number | null | undefined) => (v == null || !Number.isFinite(v) ? null : Math.round(v * 10) / 10);
+const COMPASS = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"] as const;
+const compass = (deg: number | null | undefined) => (deg == null || !Number.isFinite(deg) ? null : COMPASS[Math.round(((deg % 360) + 360) % 360 / 45) % 8]);
+/** "06:42" from Open-Meteo's local "2026-12-11T06:42". */
+const clock = (localIso: string | undefined) => {
+  if (!localIso) return null;
+  const hour = Number(localIso.slice(11, 13));
+  return `${hour % 12 === 0 ? 12 : hour % 12}:${localIso.slice(14, 16)} ${hour < 12 ? "AM" : "PM"}`;
+};
 
 /**
  * Open-Meteo returns timestamps in the *farm's* local time with no zone suffix
@@ -186,12 +226,13 @@ function buildHourly(
   raw: OpenMeteoResponse["hourly"],
   from: number,
 ): HourlyForecast[] {
-  return raw.time.slice(from, from + 7).map((time, offset) => {
+  return raw.time.slice(from, from + 24).map((time, offset) => {
     const i = from + offset;
     return {
       t: offset === 0 ? "Now" : hourLabel(time),
       temp: Math.round(raw.temperature_2m[i]),
       icon: describe(raw.weather_code[i]).icon,
+      rain: pct(raw.precipitation_probability[i]),
     };
   });
 }
@@ -204,6 +245,8 @@ function buildWeek(raw: OpenMeteoResponse["daily"]): DailyForecast[] {
     hi: Math.round(raw.temperature_2m_max[i]),
     lo: Math.round(raw.temperature_2m_min[i]),
     rain: pct(raw.precipitation_probability_max[i]),
+    rainMm: round1(raw.precipitation_sum?.[i]) ?? 0,
+    uv: round1(raw.uv_index_max?.[i]),
   }));
 }
 
@@ -339,6 +382,19 @@ export async function fetchWeather(
     guidance,
     hourly: buildHourly(raw.hourly, hourIndex),
     week,
+    details: {
+      windDirection: compass(raw.current.wind_direction_10m),
+      gusts: raw.current.wind_gusts_10m == null ? null : Math.round(raw.current.wind_gusts_10m),
+      pressure: raw.current.surface_pressure == null ? null : Math.round(raw.current.surface_pressure),
+      cloudCover: raw.current.cloud_cover == null ? null : Math.round(raw.current.cloud_cover),
+      precipitationNow: round1(raw.current.precipitation),
+      rainTodayMm: round1(raw.daily.precipitation_sum?.[0]),
+      uvToday: round1(raw.daily.uv_index_max?.[0]),
+      sunrise: clock(raw.daily.sunrise?.[0]),
+      sunset: clock(raw.daily.sunset?.[0]),
+      soilMoisture: raw.hourly.soil_moisture_0_to_1cm?.[hourIndex] == null ? null : Math.round(raw.hourly.soil_moisture_0_to_1cm[hourIndex]! * 100),
+      soilTemp: round1(raw.hourly.soil_temperature_0cm?.[hourIndex]),
+    },
     observedAt: new Date(toEpoch(raw.current.time, raw.utc_offset_seconds)),
   };
 }

@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { motion } from "motion/react";
-import { CloudOff, Droplets, MapPin, RefreshCw, Sparkles, Sun, Wind } from "lucide-react";
+import { Cloud, CloudOff, CloudRain, Droplets, Gauge, LocateFixed, MapPin, RefreshCw, Sparkles, Sprout, Sun, SunMedium, Sunrise, Sunset, Thermometer, Wind } from "lucide-react";
 import { Card, Rise, RiseGroup, ScreenHeader, SectionTitle, Skeleton } from "@/components/ui";
 import { WeatherIcon } from "@/components/WeatherIcon";
 import { Pressable } from "@/motion/Pressable";
@@ -8,7 +8,7 @@ import { gentle } from "@/motion/springs";
 import { useWeather } from "@/hooks/useWeather";
 import type { WeatherReport } from "@/services/weather";
 import { cn } from "@/lib/cn";
-import { searchPlaces } from "@/services/location";
+import { nameForPosition, searchPlaces } from "@/services/location";
 import type { FarmLocation } from "@/services/location";
 
 export default function Weather() {
@@ -17,6 +17,7 @@ export default function Weather() {
   const [places, setPlaces] = useState<(FarmLocation & { id: number })[]>([]);
   const [locationError, setLocationError] = useState("");
   const [searching, setSearching] = useState(false);
+  const [locating, setLocating] = useState(false);
 
   async function findPlaces(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -38,13 +39,18 @@ export default function Weather() {
       return;
     }
     setLocationError("");
+    setLocating(true);
     navigator.geolocation.getCurrentPosition(
-      ({ coords }) => {
-        setLocation({ lat: coords.latitude, lon: coords.longitude,
-          label: `Current location (${coords.latitude.toFixed(2)}, ${coords.longitude.toFixed(2)})` });
+      async ({ coords }) => {
+        const { latitude: lat, longitude: lon } = coords;
         setPlaces([]);
+        let label: string | null = null;
+        try { label = await nameForPosition(lat, lon); } catch { /* fall back to coordinates below */ }
+        setLocation({ lat, lon, label: label || `Current location (${lat.toFixed(2)}, ${lon.toFixed(2)})` });
+        if (!label) setLocationError("Found your position but could not look up the place name. The forecast is still for where you are.");
+        setLocating(false);
       },
-      () => setLocationError("Location was unavailable or permission was denied. Search for your city instead."),
+      () => { setLocating(false); setLocationError("Location was unavailable or permission was denied. Search for your city instead."); },
       { enableHighAccuracy: false, timeout: 10000, maximumAge: 10 * 60_000 },
     );
   }
@@ -72,25 +78,29 @@ export default function Weather() {
       <div className="px-5 pb-32">
         <Card className="mb-5">
           <h2 className="font-display text-base font-extrabold text-canopy">Weather location</h2>
-          <p className="mt-1 text-sm text-muted">{location ? `Forecast for ${location.label}` : "Search for your city or allow current location to see real weather."}</p>
+          {location ? <div className="mt-3 flex items-start gap-3 rounded-2xl bg-wash p-3">
+            <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-white text-leaf"><MapPin className="h-5 w-5" /></span>
+            <div className="min-w-0 flex-1"><p className="break-words font-bold text-canopy">{location.label}</p><p className="text-[12px] text-muted">{location.lat.toFixed(3)}°, {location.lon.toFixed(3)}°</p></div>
+            <button type="button" onClick={() => setLocation(null)} className="shrink-0 text-[13px] font-bold text-muted underline">Clear</button>
+          </div> : <p className="mt-1 text-sm text-muted">Search for your city or use your current location to see real weather.</p>}
+          <Pressable type="button" variant="tonal" size="md" block className="mt-3" disabled={locating} onClick={useCurrentLocation}>
+            <LocateFixed className={cn("h-5 w-5", locating && "animate-pulse")} />{locating ? "Finding your location…" : "Use my current location"}
+          </Pressable>
           <form onSubmit={findPlaces} className="mt-3 flex gap-2">
             <input value={query} onChange={(event) => setQuery(event.target.value)} required minLength={2} maxLength={80}
-              aria-label="Search city or district" placeholder="Search city or district" className="min-w-0 flex-1 rounded-xl bg-cream p-3 text-sm" />
+              aria-label="Search city or district" placeholder="Or search city or district" className="min-w-0 flex-1 rounded-xl bg-cream p-3 text-sm" />
             <Pressable type="submit" size="sm" disabled={searching}>{searching ? "Searching" : "Search"}</Pressable>
           </form>
           {places.length > 0 && <div className="mt-2 grid gap-1" aria-label="Location search results">
             {places.map((place) => <button key={place.id} type="button" onClick={() => { setLocation(place); setPlaces([]); setQuery(""); }}
               className="rounded-xl px-3 py-2 text-left text-sm font-semibold text-leaf hover:bg-wash">{place.label}</button>)}
           </div>}
-          <button type="button" onClick={useCurrentLocation} className="mt-3 flex items-center gap-1 text-sm font-bold text-leaf underline">
-            <MapPin className="h-4 w-4" /> Use my current location
-          </button>
-          {location && <button type="button" onClick={() => setLocation(null)} className="ml-4 mt-3 text-sm font-bold text-muted underline">Clear location</button>}
           {locationError && <p role="status" className="mt-2 text-sm text-clay">{locationError}</p>}
+          <p className="mt-2 text-[11.5px] text-muted">Current location is named with BigDataCloud's free reverse geocoding; the forecast comes from Open-Meteo.</p>
         </Card>
         {loading && <LoadingState />}
         {!loading && error && <ErrorState onRetry={retry} message={error.message} />}
-        {!loading && !error && data && <Forecast report={data} />}
+        {!loading && !error && data && <Forecast report={data} place={location?.label || ""} />}
       </div>
     </div>
   );
@@ -103,7 +113,7 @@ function LoadingState() {
     <div>
       <Skeleton className="h-[186px] rounded-[28px]" />
       <div className="mt-6">
-        <SectionTitle title="Today" />
+        <SectionTitle title="Next 24 hours" />
         <Skeleton className="h-[108px]" />
       </div>
       <div className="mt-6">
@@ -134,7 +144,7 @@ function ErrorState({ onRetry, message }: { onRetry: () => void; message: string
 
 /* -------------------------------------------------------------- forecast */
 
-function Forecast({ report }: { report: WeatherReport }) {
+function Forecast({ report, place }: { report: WeatherReport; place: string }) {
   const spread = Math.max(...report.week.map((d) => d.hi)) - Math.min(...report.week.map((d) => d.lo));
   const floor = Math.min(...report.week.map((d) => d.lo));
 
@@ -152,6 +162,7 @@ function Forecast({ report }: { report: WeatherReport }) {
           animate={{ scale: [1, 1.15, 1] }}
           transition={{ duration: 6, repeat: Infinity, ease: "easeInOut" }}
         />
+        {place && <p className="relative mb-4 flex items-center gap-1.5 text-[13px] font-semibold text-white/80"><MapPin className="h-3.5 w-3.5 shrink-0" /><span className="truncate">{place}</span></p>}
         <div className="relative flex items-center gap-4">
           <WeatherIcon icon={report.icon} className="h-16 w-16" animate />
           <div>
@@ -165,7 +176,7 @@ function Forecast({ report }: { report: WeatherReport }) {
           {[
             { icon: Droplets, label: "Rain", value: `${report.rainChance}%` },
             { icon: Sun, label: "Humidity", value: `${report.humidity}%` },
-            { icon: Wind, label: "Wind", value: `${report.wind} km/h` },
+            { icon: Wind, label: "Wind", value: `${report.wind} km/h${report.details.windDirection ? ` ${report.details.windDirection}` : ""}` },
           ].map((m) => (
             <div key={m.label} className="rounded-2xl bg-white/12 px-2 py-3 text-center">
               <m.icon className="mx-auto h-4 w-4 text-white/70" />
@@ -176,9 +187,11 @@ function Forecast({ report }: { report: WeatherReport }) {
         </div>
       </motion.div>
 
+      <DetailGrid report={report} />
+
       {/* hourly */}
       <div className="mt-6">
-        <SectionTitle title="Today" />
+        <SectionTitle title="Next 24 hours" />
         <Card className="px-3 py-4">
           <div className="no-scrollbar flex gap-2 overflow-x-auto">
             {report.hourly.map((h, i) => (
@@ -197,6 +210,7 @@ function Forecast({ report }: { report: WeatherReport }) {
                 <span className="font-display text-[15px] font-extrabold text-canopy">
                   {h.temp}°
                 </span>
+                <span className="text-[11px] font-semibold text-sky">{h.rain}%</span>
               </motion.div>
             ))}
           </div>
@@ -217,7 +231,7 @@ function Forecast({ report }: { report: WeatherReport }) {
             >
               <span className="w-14 text-[14px] font-bold text-canopy">{d.day}</span>
               <WeatherIcon icon={d.icon} className="h-5 w-5" />
-              <span className="w-12 text-[12.5px] font-semibold text-sky">{d.rain}%</span>
+              <span className="w-[52px] shrink-0 text-[12px] font-semibold leading-tight text-sky">{d.rain}%<span className="block text-[11px] font-normal text-muted">{d.rainMm} mm</span></span>
               {/* temperature range drawn as a bar so the week reads at a glance */}
               <div className="relative h-2 flex-1 overflow-hidden rounded-full bg-hair">
                 <motion.div
@@ -282,4 +296,29 @@ function Forecast({ report }: { report: WeatherReport }) {
       <p className="mt-1 text-center text-[11.5px] text-muted">Forecasts are model estimates for the selected coordinates; field conditions may differ.</p>
     </>
   );
+}
+
+function DetailGrid({ report }: { report: WeatherReport }) {
+  const d = report.details;
+  const items = [
+    { icon: Thermometer, label: "Feels like", value: `${report.feels}°C` },
+    { icon: Wind, label: "Wind gusts", value: d.gusts == null ? null : `${d.gusts} km/h` },
+    { icon: CloudRain, label: "Rain today", value: d.rainTodayMm == null ? null : `${d.rainTodayMm} mm` },
+    { icon: Cloud, label: "Cloud cover", value: d.cloudCover == null ? null : `${d.cloudCover}%` },
+    { icon: Gauge, label: "Pressure", value: d.pressure == null ? null : `${d.pressure} hPa` },
+    { icon: SunMedium, label: "UV index (max)", value: d.uvToday == null ? null : String(d.uvToday) },
+    { icon: Sunrise, label: "Sunrise", value: d.sunrise },
+    { icon: Sunset, label: "Sunset", value: d.sunset },
+    { icon: Sprout, label: "Soil moisture (top 1 cm)", value: d.soilMoisture == null ? null : `${d.soilMoisture}%` },
+    { icon: Thermometer, label: "Soil surface temp", value: d.soilTemp == null ? null : `${d.soilTemp}°C` },
+  ].filter((item) => item.value != null);
+  return <div className="mt-6">
+    <SectionTitle title="Weather details" />
+    <div className="grid grid-cols-2 gap-3">
+      {items.map(({ icon: Icon, label, value }) => <div key={label} className="flex min-w-0 items-center gap-3 rounded-[20px] bg-surface p-3.5 shadow-soft">
+        <span className="grid h-10 w-10 shrink-0 place-items-center rounded-xl bg-sky-wash text-sky"><Icon className="h-5 w-5" /></span>
+        <div className="min-w-0"><p className="font-display text-[16px] font-extrabold leading-tight text-canopy">{value}</p><p className="text-[11.5px] leading-tight text-muted">{label}</p></div>
+      </div>)}
+    </div>
+  </div>;
 }

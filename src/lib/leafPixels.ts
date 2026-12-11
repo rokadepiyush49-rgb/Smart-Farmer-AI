@@ -18,3 +18,35 @@ export async function leafPixels(file: Blob, size = 160): Promise<string> {
     return btoa(binary);
   } finally { bitmap.close(); }
 }
+
+/** Shrinks a photo to a JPEG data URL (longest side `max` pixels) for the optional AI look. */
+export async function smallPhoto(file: Blob, max = 768): Promise<string> {
+  const bitmap = await createImageBitmap(file);
+  try {
+    const scale = Math.min(1, max / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement("canvas");
+    canvas.width = Math.round(bitmap.width * scale);
+    canvas.height = Math.round(bitmap.height * scale);
+    const context = canvas.getContext("2d");
+    if (!context) throw Error("Canvas is unavailable.");
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    return canvas.toDataURL("image/jpeg", 0.85);
+  } finally { bitmap.close(); }
+}
+
+const CROP_ALIASES: Record<string, string> = {
+  paddy: "Rice", dhan: "Rice", chawal: "Rice", gehun: "Wheat", gehu: "Wheat", kapas: "Cotton", ganna: "Sugarcane", oos: "Sugarcane",
+  urad: "Black gram (urad)", "black gram": "Black gram (urad)", blackgram: "Black gram (urad)", "urad dal": "Black gram (urad)",
+  maize: "Corn (maize)", corn: "Corn (maize)", makka: "Corn (maize)", "bell pepper": "Pepper, bell", capsicum: "Pepper, bell", shimla: "Pepper, bell",
+  aloo: "Potato", batata: "Potato", tamatar: "Tomato", soya: "Soybean", "soya bean": "Soybean", santra: "Orange", angoor: "Grape", draksha: "Grape",
+};
+
+/** The leaf model's crop name for what the farmer typed, or null if the model does not know that crop. */
+export function modelCropFor(typed: string, supported: string[]): string | null {
+  const key = typed.trim().toLowerCase().replace(/\s+/g, " ");
+  if (!key) return null;
+  const direct = supported.find((crop) => crop.toLowerCase() === key || crop.toLowerCase().split(/[ ,(]+/)[0] === key);
+  if (direct) return direct;
+  const alias = CROP_ALIASES[key];
+  return alias && supported.includes(alias) ? alias : null;
+}

@@ -25,6 +25,25 @@ export async function reviewCropPhoto(crop, issue, photo) {
   return result.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim().slice(0, 2000) || null;
 }
 
+/** Opt-in Gemini look at a leaf photo, for crops the trained leaf model does not cover. */
+export async function lookAtLeafPhoto(crop, photo) {
+  if (!process.env.GEMINI_API_KEY) return null;
+  const match = /^data:image\/(jpeg|png|webp);base64,([A-Za-z0-9+/=]+)$/.exec(photo);
+  if (!match || photo.length > 1_000_000) throw Object.assign(Error("Send a JPEG, PNG or WebP photo under 700 KB."), { status: 400 });
+  const upstream = await fetch(modelUrl, {
+    method: "POST", signal: AbortSignal.timeout(30_000),
+    headers: { "Content-Type": "application/json", "x-goog-api-key": process.env.GEMINI_API_KEY },
+    body: JSON.stringify({
+      systemInstruction: { parts: [{ text: "You look at a crop leaf photo sent by a farmer in India. Plain text without Markdown, at most 150 words, in three short parts. Seen: what is visible (spots, colour changes, holes, insects, mould). Possibly: up to 3 problems that commonly look like this on the named crop, each worded as a possibility, never as a diagnosis. Next: say that one photo cannot confirm a disease and that the farmer should send it to an agricultural expert. Do not name pesticides or doses. If the photo is unclear, not a plant, or does not look like the named crop, say so instead." }] },
+      contents: [{ role: "user", parts: [{ text: `Crop named by the farmer: ${crop}.` }, { inlineData: { mimeType: `image/${match[1]}`, data: match[2] } }] }],
+      generationConfig: { maxOutputTokens: 400 },
+    }),
+  });
+  if (!upstream.ok) throw Object.assign(Error(`Gemini leaf look HTTP ${upstream.status}`), { upstreamStatus: upstream.status });
+  const result = await upstream.json();
+  return result.candidates?.[0]?.content?.parts?.map((part) => part.text || "").join("").trim().slice(0, 2000) || null;
+}
+
 export function assistantMiddleware(req, res, next) {
   if (req.url !== "/api/assistant") return next();
   const origin = req.headers.origin;

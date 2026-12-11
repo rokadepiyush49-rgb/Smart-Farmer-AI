@@ -1,8 +1,9 @@
-// Leaf disease classifier (see ml/disease_classifier/). A MobileNetV2 transfer
-// learning model trained on PlantVillage, exported to ONNX and run with onnxruntime-node.
+// Leaf disease classifier (see ml/disease_classifier/). A MobileNetV2 transfer learning model trained on
+// PlantVillage plus rice, wheat, cotton, sugarcane and black gram datasets, exported to ONNX and run with onnxruntime-node.
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { userFromRequest } from "./workflow.mjs";
+import { lookAtLeafPhoto } from "./assistant.mjs";
 
 const SIZE = 160;
 export const PIXEL_BYTES = SIZE * SIZE * 3;
@@ -51,7 +52,7 @@ export async function classifyPixels(pixels) {
   return {
     top: ranked,
     lowConfidence: ranked[0].probability < LOW_CONFIDENCE,
-    model: { name: model.name, trainedOn: model.trainedOn, heldOutAccuracy: model.metrics.heldOutAccuracy, heldOutTop3: model.metrics.heldOutTop3 },
+    model: { name: model.name, trainedOn: model.trainedOn, heldOutAccuracy: model.metrics.heldOutAccuracy, heldOutTop3: model.metrics.heldOutTop3, topCropAccuracy: model.metrics.perCropAccuracy?.[ranked[0].crop]?.accuracy ?? null },
     probabilities,
   };
 }
@@ -67,6 +68,14 @@ export async function modelCheckFor(pixelsBase64) {
 export function supportedCrops() {
   return [...new Set(loadMeta().classes.map((label) => describeLabel(label).crop))];
 }
+
+/** Crops whose training data has no healthy class: the model always names a disease for them. */
+export function cropsWithoutHealthy() {
+  const labels = loadMeta().classes.map(describeLabel);
+  return supportedCrops().filter((crop) => !labels.some((item) => item.crop === crop && item.healthy));
+}
+
+const lookRequests = new Map();
 
 function readJson(req, limit = 160_000) {
   return new Promise((resolve, reject) => {
@@ -85,7 +94,28 @@ export async function diseaseMiddleware(req, res, next) {
     const path = new URL(req.url, "http://localhost").pathname;
     if (req.method === "GET" && path === "/api/disease/info") {
       const model = loadMeta();
-      return send(res, 200, { crops: supportedCrops(), classes: model.classes.length, metrics: { heldOutAccuracy: model.metrics.heldOutAccuracy, heldOutTop3: model.metrics.heldOutTop3 }, trainedOn: model.trainedOn, imagesUsed: model.dataset.imagesUsed, inputSize: SIZE });
+      return send(res, 200, { crops: supportedCrops(), cropsWithoutHealthy: cropsWithoutHealthy(), classes: model.classes.length, metrics: { heldOutAccuracy: model.metrics.heldOutAccuracy, heldOutTop3: model.metrics.heldOutTop3, perCropAccuracy: model.metrics.perCropAccuracy || {} }, trainedOn: model.trainedOn, imagesUsed: model.dataset.imagesUsed, inputSize: SIZE });
+    }
+    if (path === "/api/disease/ai-look") {
+      if (req.method !== "POST") return res.writeHead(405).end();
+      const user = await userFromRequest(req);
+      if (!user) return send(res, 401, { error: "Sign in to ask for an AI look." });
+      const now = Date.now();
+      const recent = (lookRequests.get(user.id) || []).filter((time) => now - time < 60_000);
+      if (recent.length >= 5) return send(res, 429, { error: "Please wait a minute before asking again." });
+      lookRequests.set(user.id, [...recent, now]);
+      const { crop, photo } = await readJson(req, 1_100_000);
+      if (typeof crop !== "string" || !crop.trim() || crop.length > 60) return send(res, 400, { error: "Enter the crop name first." });
+      if (typeof photo !== "string") return send(res, 400, { error: "Choose a leaf photo first." });
+      try {
+        const observations = await lookAtLeafPhoto(crop.trim(), photo);
+        if (!observations) return send(res, 503, { error: "The AI look is not available right now. You can still ask an expert." });
+        return send(res, 200, { observations, source: "Gemini (general AI model, not trained on your crop's disease photos)" });
+      } catch (failure) {
+        if (failure?.status === 400) throw failure;
+        console.error("AI leaf look failed:", failure instanceof Error ? failure.message : "Unknown error");
+        return send(res, failure?.upstreamStatus === 429 ? 429 : 502, { error: failure?.upstreamStatus === 429 ? "AI usage limit reached. Please try again later." : "The AI look is unavailable. Please try again or ask an expert." });
+      }
     }
     if (path !== "/api/disease/classify") return send(res, 404, { error: "Not found." });
     if (req.method !== "POST") return res.writeHead(405).end();
@@ -93,7 +123,7 @@ export async function diseaseMiddleware(req, res, next) {
     const pixels = decodePixels((await readJson(req)).pixels);
     if (!pixels) return send(res, 400, { error: "Send a 160 x 160 RGB image." });
     const { top, lowConfidence, model } = await classifyPixels(pixels);
-    return send(res, 200, { top, lowConfidence, model, supportedCrops: supportedCrops() });
+    return send(res, 200, { top, lowConfidence, model, supportedCrops: supportedCrops(), cropsWithoutHealthy: cropsWithoutHealthy() });
   } catch (failure) {
     const status = failure?.status || 500;
     if (status === 500) console.error("Leaf disease check failed:", failure instanceof Error ? failure.message : "Unknown error");

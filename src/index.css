@@ -49,6 +49,8 @@
     letter-spacing: -0.02em;
   }
   button { font-family: inherit; }
+  /* Form controls never push past their column inside the phone frame. */
+  input, select, textarea { min-width: 0; max-width: 100%; }
 }
 
 @layer utilities {

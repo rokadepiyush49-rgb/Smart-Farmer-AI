@@ -85,8 +85,8 @@ export default function Recommend() {
       <h2 className="font-bold">Soil and climate match</h2>
       <p className="mt-1 text-sm text-muted">A machine learning model compares your soil test and season values with 2,200 records covering 22 crops grown in India. It runs on our server; nothing is sent to an outside AI service.</p>
       <form onSubmit={runModel} className="mt-4 grid grid-cols-2 gap-3">
-        {fields.map(([key, label, hint]) => <label key={key} className="grid gap-1 text-sm font-bold">{label}
-          <input type="number" required step="any" min="0" max={key === "ph" ? 14 : key === "humidity" ? 100 : undefined} value={values[key]} onChange={(event) => setValues({ ...values, [key]: event.target.value })} className="rounded-xl bg-cream p-3 font-normal" />
+        {fields.map(([key, label, hint]) => <label key={key} className="grid min-w-0 content-start gap-1 text-sm font-bold">{label}
+          <input type="number" required step="any" min="0" max={key === "ph" ? 14 : key === "humidity" ? 100 : undefined} value={values[key]} onChange={(event) => setValues({ ...values, [key]: event.target.value })} className="w-full rounded-xl bg-cream p-3 font-normal" />
           <span className="text-xs font-normal text-muted">{hint}</span>
         </label>)}
         <button type="button" onClick={() => void fillFromWeather()} className="col-span-2 text-left text-sm font-bold text-leaf underline">Fill temperature and humidity from today's weather</button>

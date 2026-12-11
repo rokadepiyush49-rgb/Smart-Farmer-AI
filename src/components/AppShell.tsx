@@ -1,8 +1,9 @@
-import { Outlet, useLocation } from "react-router-dom";
+import { Navigate, Outlet, useLocation } from "react-router-dom";
 import { AnimatePresence, motion } from "motion/react";
 import { useEffect, useRef } from "react";
 import { BottomNav } from "./BottomNav";
 import { screenVariants } from "@/motion/springs";
+import { useAccount } from "@/hooks/useAccount";
 
 /**
  * The phone. On a handset this is simply the viewport; on a desktop it becomes
@@ -11,11 +12,16 @@ import { screenVariants } from "@/motion/springs";
 export function AppShell() {
   const location = useLocation();
   const scroller = useRef<HTMLDivElement>(null);
+  const { user } = useAccount();
 
   // Every navigation starts at the top, the way a native push does.
   useEffect(() => {
     scroller.current?.scrollTo({ top: 0 });
   }, [location.pathname]);
+
+  // The farmer app is for farmer accounts. Expert, factory and admin accounts
+  // go to their own console (the server also refuses farmer-only actions).
+  if (user && user.role !== "farmer") return <Navigate to={`/${user.role}`} replace />;
 
   return (
     <div className="flex min-h-dvh justify-center bg-[#eef1ec] lg:items-center lg:py-10">

@@ -3,6 +3,7 @@ import { randomBytes, randomUUID, scrypt as scryptCallback, timingSafeEqual, cre
 import { promisify } from 'node:util';
 import { existsSync } from 'node:fs';
 import { loadEnvFile } from 'node:process';
+import { clientAddress } from './net.mjs';
 import { reviewCropPhoto } from './assistant.mjs';
 
 if (existsSync('.env.server.local')) loadEnvFile('.env.server.local');
@@ -24,9 +25,17 @@ export async function workflowDb() {
     const db = client.db(dbName);
     await Promise.all([
       db.collection('users').createIndex({ email: 1 }, { unique: true }),
+      db.collection('users').createIndex({ id: 1 }, { unique: true }),
       db.collection('sessions').createIndex({ expiresAt: 1 }, { expireAfterSeconds: 0 }),
+      db.collection('sessions').createIndex({ tokenHash: 1 }, { unique: true }),
+      db.collection('sessions').createIndex({ userId: 1 }),
+      db.collection('consultations').createIndex({ id: 1 }, { unique: true }),
       db.collection('consultations').createIndex({ farmer_id: 1, createdAt: -1 }),
+      db.collection('consultations').createIndex({ createdAt: -1 }),
+      db.collection('listings').createIndex({ id: 1 }, { unique: true }),
       db.collection('listings').createIndex({ farmer_id: 1, createdAt: -1 }),
+      db.collection('listings').createIndex({ buyer_id: 1, createdAt: -1 }),
+      db.collection('listings').createIndex({ createdAt: -1 }),
     ]);
     database = db;
     return db;
@@ -53,6 +62,7 @@ async function verifyPassword(password, stored) {
 
 const digest = (value) => createHash('sha256').update(value).digest('hex');
 const cookieName = 'smart_farmer_session';
+const farmTextFields = ['village', 'soil', 'crop', 'previousCrop', 'sownOn'];
 const json = (res, status, value) => {
   res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
   res.end(JSON.stringify(value));
@@ -65,7 +75,7 @@ async function body(req) {
   let raw = '';
   for await (const chunk of req) {
     raw += chunk;
-    if (raw.length > 1_100_000) throw bad('Request is too large.', 413);
+    if (raw.length > 1_250_000) throw bad('Request is too large.', 413);
   }
   try {
     const value = JSON.parse(raw);
@@ -81,12 +91,19 @@ async function currentUser(req, db) {
   return session ? db.collection('users').findOne({ id: session.userId }, { projection: { passwordHash: 0 } }) : null;
 }
 
+/** The signed-in account for this request, or null. Used by other API routes (such as the AI assistant). */
+export async function userFromRequest(req) {
+  return currentUser(req, await workflowDb());
+}
+
 function setCookie(res, token, maxAge) {
   res.setHeader('Set-Cookie', `${cookieName}=${token}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${maxAge}${process.env.NODE_ENV === 'production' ? '; Secure' : ''}`);
 }
 
+const isIsoDate = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
+
 function publicUser(user) {
-  return { id: user.id, email: user.email, name: user.name, role: user.role, farm: user.farm || null };
+  return { id: user.id, email: user.email, name: user.name, role: user.role, farm: user.farm || null, ...(user.role === 'expert' ? { expertProfile: user.expertProfile || null } : {}) };
 }
 
 export async function workflowMiddleware(req, res, next) {
@@ -114,7 +131,7 @@ export async function workflowMiddleware(req, res, next) {
     if (req.method === 'POST' && route === 'login') {
       const data = await body(req);
       const email = String(data.email || '').trim().toLowerCase();
-      const key = `${req.socket.remoteAddress}:${email}`;
+      const key = `${clientAddress(req)}:${email}`;
       const previous = loginAttempts.get(key);
       const attempts = previous?.until && previous.until <= Date.now() ? { count: 0, until: 0 } : previous || { count: 0, until: 0 };
       if (attempts.until > Date.now()) throw bad('Too many attempts. Try again in 15 minutes.', 429);
@@ -151,11 +168,27 @@ export async function workflowMiddleware(req, res, next) {
     if (req.method === 'GET' && route === 'records') {
       const consultationFilter = user.role === 'farmer' ? { farmer_id: user.id } : user.role === 'factory' ? null : {};
       const listingFilter = user.role === 'farmer' ? { farmer_id: user.id } : user.role === 'expert' ? null : {};
+      // Photos are large base64 strings, so records only say whether one exists; the image comes from photo/:id.
       const [consultations, listings] = await Promise.all([
-        consultationFilter ? db.collection('consultations').find(consultationFilter, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(100).toArray() : [],
+        consultationFilter ? db.collection('consultations').aggregate([
+          { $match: consultationFilter }, { $sort: { createdAt: -1 } }, { $limit: 100 },
+          { $addFields: { hasPhoto: { $ne: [{ $ifNull: ['$photo', null] }, null] } } },
+          { $project: { _id: 0, photo: 0 } },
+        ]).toArray() : [],
         listingFilter ? db.collection('listings').find(listingFilter, { projection: { _id: 0 } }).sort({ createdAt: -1 }).limit(100).toArray() : [],
       ]);
       return json(res, 200, { consultations, listings });
+    }
+    if (req.method === 'GET' && route.startsWith('photo/')) {
+      const id = route.slice('photo/'.length);
+      const filter = user.role === 'farmer' ? { id, farmer_id: user.id } : ['expert', 'admin'].includes(user.role) ? { id } : null;
+      if (!filter) throw bad('Access denied.', 403);
+      const item = await db.collection('consultations').findOne(filter, { projection: { _id: 0, photo: 1 } });
+      const match = item?.photo && /^data:(image\/(?:jpeg|png|webp));base64,([A-Za-z0-9+/=]+)$/.exec(item.photo);
+      if (!match) throw bad('Photo not found.', 404);
+      const image = Buffer.from(match[2], 'base64');
+      res.writeHead(200, { 'Content-Type': match[1], 'Content-Length': image.length, 'Cache-Control': 'private, max-age=3600', 'X-Content-Type-Options': 'nosniff' });
+      return res.end(image);
     }
     if (req.method === 'POST' && route === 'consultations') {
       if (user.role !== 'farmer') throw bad('Farmer account required.', 403);
@@ -167,9 +200,21 @@ export async function workflowMiddleware(req, res, next) {
         try { aiReview = await reviewCropPhoto(data.crop.trim(), data.issue.trim(), data.photo); }
         catch (error) { console.error('Crop image review failed:', error instanceof Error ? error.message : 'Unknown error'); }
       }
-      const item = { id: randomUUID(), farmer_id: user.id, crop: data.crop.trim(), issue: data.issue.trim(), photo: data.photo || null, aiReview, reply: null, status: 'open', createdAt: new Date() };
+      // The leaf model runs on the server from the 160 x 160 pixels the app prepares, so the stored result is not client-asserted.
+      let modelCheck = null;
+      if (data.photo && data.leafPixels != null) {
+        try { modelCheck = await (await import('./disease.mjs')).modelCheckFor(data.leafPixels); }
+        catch (error) { console.error('Leaf disease model failed:', error instanceof Error ? error.message : 'Unknown error'); }
+      }
+      let requestedExpert = null;
+      if (data.expert_id != null) {
+        if (!bounded(data.expert_id, 60)) throw bad('Choose an expert from the directory.');
+        requestedExpert = await db.collection('users').findOne({ id: data.expert_id, role: 'expert', expertProfile: { $ne: null } }, { projection: { _id: 0, id: 1, name: 1 } });
+        if (!requestedExpert) throw bad('That expert is not in the directory.');
+      }
+      const item = { id: randomUUID(), farmer_id: user.id, crop: data.crop.trim(), issue: data.issue.trim(), photo: data.photo || null, aiReview, modelCheck, requested_expert_id: requestedExpert?.id || null, requested_expert_name: requestedExpert?.name || null, reply: null, status: 'open', createdAt: new Date() };
       await db.collection('consultations').insertOne(item);
-      return json(res, 201, { id: item.id, aiReview });
+      return json(res, 201, { id: item.id, aiReview, modelCheck });
     }
     if (req.method === 'POST' && route === 'reply') {
       if (user.role !== 'expert') throw bad('Expert account required.', 403);
@@ -187,9 +232,31 @@ export async function workflowMiddleware(req, res, next) {
       if (user.role !== 'farmer') throw bad('Farmer account required.', 403);
       const data = await body(req);
       if (!bounded(data.crop, 60) || !Number.isFinite(data.quantity) || data.quantity <= 0 || data.quantity > 1_000_000 || !Number.isFinite(data.price) || data.price <= 0 || data.price > 1_000_000) throw bad('Enter a crop, quantity and price.');
-      const item = { id: randomUUID(), farmer_id: user.id, crop: data.crop.trim(), quantity: data.quantity, price: data.price, buyer_id: null, status: 'available', createdAt: new Date() };
+      const today = new Date().toISOString().slice(0, 10);
+      const yearAhead = new Date(Date.now() + 366 * 86_400_000).toISOString().slice(0, 10);
+      if (data.availableFrom != null && data.availableFrom !== '' && !(isIsoDate(data.availableFrom) && data.availableFrom >= today && data.availableFrom <= yearAhead)) throw bad('Choose a harvest date from today up to one year ahead.');
+      // Upcoming harvests let factories plan; the location comes from the farmer's own saved farm record.
+      const item = { id: randomUUID(), farmer_id: user.id, crop: data.crop.trim(), quantity: data.quantity, price: data.price, availableFrom: data.availableFrom || null, location: user.farm?.village || null, buyer_id: null, status: 'available', createdAt: new Date() };
       await db.collection('listings').insertOne(item);
       return json(res, 201, { id: item.id });
+    }
+    if (req.method === 'GET' && route === 'experts') {
+      const experts = await db.collection('users').find({ role: 'expert', expertProfile: { $ne: null } }, { projection: { _id: 0, id: 1, name: 1, expertProfile: 1 } }).sort({ name: 1 }).limit(200).toArray();
+      return json(res, 200, { experts });
+    }
+    if (req.method === 'POST' && route === 'expert-profile') {
+      if (user.role !== 'expert') throw bad('Expert account required.', 403);
+      const data = await body(req);
+      const limits = { specialization: 100, district: 80, languages: 80, crops: 200, bio: 500 };
+      const profile = {};
+      for (const [key, max] of Object.entries(limits)) {
+        const value = data[key] == null ? '' : data[key];
+        if (typeof value !== 'string' || value.length > max) throw bad('Check your directory profile.');
+        profile[key] = value.trim();
+      }
+      if (!profile.specialization || !profile.district) throw bad('Enter your specialization and district.');
+      await db.collection('users').updateOne({ id: user.id }, { $set: { expertProfile: { ...profile, updatedAt: new Date() } } });
+      return json(res, 200, { ok: true });
     }
     if (req.method === 'POST' && route === 'order') {
       if (user.role !== 'factory') throw bad('Factory account required.', 403);
@@ -214,11 +281,19 @@ export async function workflowMiddleware(req, res, next) {
       if (user.role !== 'farmer') throw bad('Farmer account required.', 403);
       const data = await body(req);
       const farm = data.farm;
-      if (!farm || !Number.isFinite(farm.area) || farm.area <= 0 || farm.area > 100_000 || !['village', 'soil', 'crop', 'previousCrop', 'sownOn'].every((key) => typeof farm[key] === 'string' && farm[key].length <= 100) ||
+      if (!farm || typeof farm !== 'object' || !Number.isFinite(farm.area) || farm.area <= 0 || farm.area > 100_000 || !farmTextFields.every((key) => typeof farm[key] === 'string' && farm[key].length <= 100) ||
           (farm.irrigation != null && (typeof farm.irrigation !== 'string' || farm.irrigation.length > 100)) ||
           (farm.soilPh != null && (!Number.isFinite(farm.soilPh) || farm.soilPh < 0 || farm.soilPh > 14)) ||
+          ['soilN', 'soilP', 'soilK'].some((key) => farm[key] != null && (!Number.isFinite(farm[key]) || farm[key] < 0 || farm[key] > 2000)) ||
           (farm.soilTestDate && (typeof farm.soilTestDate !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(farm.soilTestDate) || Number.isNaN(Date.parse(farm.soilTestDate)) || new Date(farm.soilTestDate).toISOString().slice(0, 10) !== farm.soilTestDate || farm.soilTestDate > new Date().toISOString().slice(0, 10)))) throw bad('Check your farm details.');
-      await db.collection('users').updateOne({ id: user.id }, { $set: { farm } });
+      // Store only known fields so a client cannot add arbitrary keys to the account record.
+      const saved = { area: farm.area };
+      for (const key of farmTextFields) saved[key] = farm[key];
+      if (farm.irrigation != null) saved.irrigation = farm.irrigation;
+      if (farm.soilPh != null) saved.soilPh = farm.soilPh;
+      for (const key of ['soilN', 'soilP', 'soilK']) if (farm[key] != null) saved[key] = farm[key];
+      if (farm.soilTestDate) saved.soilTestDate = farm.soilTestDate;
+      await db.collection('users').updateOne({ id: user.id }, { $set: { farm: saved } });
       return json(res, 200, { ok: true });
     }
     throw bad('Not found.', 404);

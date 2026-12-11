@@ -13,6 +13,19 @@ npm run dev
 
 Open the Local URL printed by Vite. The current local server is [http://localhost:3000/](http://localhost:3000/). This link works only while the local server is running.
 
+### Standalone server (no Vite)
+
+`npm run serve` builds the app and starts `server/index.mjs`, a plain Node server that serves the same API and the built app at [http://localhost:3000/](http://localhost:3000/). Use `npm start` if the app is already built. Set `PORT` to change the port, and `HOST=0.0.0.0` to open it to phones on the same Wi-Fi.
+
+### MongoDB
+
+Use either the MongoDB Windows service or Docker, not both (they share port 27017):
+
+- Windows service: install MongoDB Community Server once; it starts with Windows.
+- Docker: `npm run db:up` starts MongoDB from `docker-compose.yml` with its data in a Docker volume; `npm run db:down` stops it.
+
+`npm run db:check` confirms MongoDB is reachable and creates the indexes the app needs.
+
 The backend defaults to `mongodb://127.0.0.1:27017`, database `smart_farmer_ai`. For another MongoDB server, set `MONGODB_URI` and `MONGODB_DATABASE` in ignored `.env.server.local`. Do not put database credentials in any `VITE_` variable. The Gemini key, if available, is `GEMINI_API_KEY` in that same server-only file.
 
 ## Accounts

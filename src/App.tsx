@@ -20,10 +20,11 @@ import FactoryDashboard from "@/dashboards/FactoryDashboard";
 import AdminDashboard from "@/dashboards/AdminDashboard";
 import WorkflowBoard from "@/components/WorkflowBoard";
 import { FarmLocationProvider } from "@/components/FarmLocationProvider";
+import { LanguageProvider } from "@/i18n/LanguageProvider";
 
 export default function App() {
   return (
-    <FarmLocationProvider><BrowserRouter>
+    <LanguageProvider><FarmLocationProvider><BrowserRouter>
       <Routes>
         {/* farmer app — mobile first */}
         <Route element={<AppShell />}>
@@ -52,6 +53,6 @@ export default function App() {
         <Route path="/factory" element={<FactoryDashboard />} />
         <Route path="/admin" element={<AdminDashboard />} />
       </Routes>
-    </BrowserRouter></FarmLocationProvider>
+    </BrowserRouter></FarmLocationProvider></LanguageProvider>
   );
 }

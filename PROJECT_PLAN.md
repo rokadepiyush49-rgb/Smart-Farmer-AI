@@ -13,7 +13,7 @@ Build a usable college MVP connecting farmers, human agricultural experts, and f
 | Factory | Sign in, read offers, place an order, complete only its own order. |
 | Admin | Sign in and view shared requests, offers, and statuses. |
 
-All four roles have separate MongoDB accounts. The Node API enforces role access; the browser does not connect to MongoDB directly. Passwords are salted and hashed with scrypt. Sessions use random tokens in HttpOnly, SameSite cookies. The app refreshes shared records every 12 seconds.
+All four roles have separate MongoDB accounts. The Node API enforces role access; the browser does not connect to MongoDB directly. Passwords are salted and hashed with scrypt. Sessions use random tokens in HttpOnly, SameSite cookies. The app refreshes shared records every 30 seconds while the page is visible, and at once when it regains focus. Crop photos load separately from the records list.
 
 ## Architecture and setup
 

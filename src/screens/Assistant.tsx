@@ -5,19 +5,13 @@ import { Pressable, PressableCard } from "@/motion/Pressable";
 import { gentle } from "@/motion/springs";
 import { suggestedQuestions } from "@/data/app";
 import { cn } from "@/lib/cn";
+import { useLanguage } from "@/i18n/context";
 
 type Msg = { id: number; from: "ai" | "user"; text: string };
 
-const opening: Msg[] = [
-  {
-    id: 0,
-    from: "ai",
-    text: "Namaskar 🌱 Ask a farming question. For current prices, weather or treatment decisions, check a live source or local expert.",
-  },
-];
-
 export default function Assistant() {
-  const [msgs, setMsgs] = useState<Msg[]>(opening);
+  const { language, t } = useLanguage();
+  const [msgs, setMsgs] = useState<Msg[]>(() => [{ id: 0, from: "ai", text: t("assistant.opening") }]);
   const [input, setInput] = useState("");
   const [typing, setTyping] = useState(false);
   const endRef = useRef<HTMLDivElement>(null);
@@ -36,7 +30,7 @@ export default function Assistant() {
       const response = await fetch("/api/assistant", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question: text.trim() }),
+        body: JSON.stringify({ question: language === "en" ? text.trim() : `${text.trim()}\n\n(${t("assistant.reply")})` }),
       });
       const result = await response.json();
       if (!response.ok) throw new Error(result.error || "AI assistant is unavailable.");

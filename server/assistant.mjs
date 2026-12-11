@@ -1,5 +1,6 @@
 import { existsSync } from "node:fs";
 import { loadEnvFile } from "node:process";
+import { clientAddress } from "./net.mjs";
 
 if (existsSync(".env.server.local")) loadEnvFile(".env.server.local");
 
@@ -34,7 +35,7 @@ export function assistantMiddleware(req, res, next) {
   }
 
   const now = Date.now();
-  const address = req.socket.remoteAddress || "unknown";
+  const address = clientAddress(req);
   const recent = (requests.get(address) || []).filter((time) => now - time < 60_000);
   if (recent.length >= 10) {
     res.writeHead(429, { "Content-Type": "application/json" }).end(JSON.stringify({ error: "Please wait a minute before asking again." }));

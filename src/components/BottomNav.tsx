@@ -3,18 +3,21 @@ import { motion, useReducedMotion } from "motion/react";
 import { Home, Sparkles, Sprout, Store, User } from "lucide-react";
 import { gentle, layoutIds, press } from "@/motion/springs";
 import { cn } from "@/lib/cn";
+import { useLanguage } from "@/i18n/context";
+import type { Key } from "@/i18n/strings";
 
 const items = [
-  { to: "/", icon: Home, label: "Home", end: true },
-  { to: "/farm", icon: Sprout, label: "My Farm" },
-  { to: "/assistant", icon: Sparkles, label: "AI", center: true },
-  { to: "/market", icon: Store, label: "Market" },
-  { to: "/profile", icon: User, label: "Profile" },
+  { to: "/", icon: Home, label: "nav.home" as Key, end: true },
+  { to: "/farm", icon: Sprout, label: "nav.farm" as Key },
+  { to: "/assistant", icon: Sparkles, label: "nav.ai" as Key, center: true },
+  { to: "/market", icon: Store, label: "nav.market" as Key },
+  { to: "/profile", icon: User, label: "nav.profile" as Key },
 ];
 
 export function BottomNav() {
   const { pathname } = useLocation();
   const reduce = useReducedMotion();
+  const { t } = useLanguage();
 
   return (
     <nav className="pointer-events-auto absolute inset-x-0 bottom-0 z-40 px-3 pb-3">
@@ -51,7 +54,7 @@ export function BottomNav() {
                     active ? "text-leaf-dark" : "text-muted",
                   )}
                 >
-                  {label}
+                  {t(label)}
                 </span>
               </NavLink>
             );
@@ -85,7 +88,7 @@ export function BottomNav() {
                   active ? "text-leaf-dark" : "text-muted",
                 )}
               >
-                {label}
+                {t(label)}
               </span>
             </NavLink>
           );

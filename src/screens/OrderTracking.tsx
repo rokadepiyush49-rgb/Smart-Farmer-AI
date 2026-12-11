@@ -13,7 +13,7 @@ export default function OrderTracking() {
     let active = true;
     const refresh = () => void api<{ listing: Listing }>(`listing/${id}`).then(({ listing }) => { if (active) { setListing(listing); setMessage(""); } }).catch((error) => { if (active) setMessage(error instanceof Error ? error.message : "Could not load offer."); });
     refresh();
-    const timer = window.setInterval(refresh, 12_000);
+    const timer = window.setInterval(() => { if (document.visibilityState === "visible") refresh(); }, 30_000);
     return () => { active = false; window.clearInterval(timer); };
   }, [id]);
   return <div className="min-h-dvh"><ScreenHeader title="Harvest offer" subtitle="Saved order status" /><div className="px-5 pb-32">

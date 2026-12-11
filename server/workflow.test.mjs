@@ -5,7 +5,8 @@ import { randomUUID } from 'node:crypto';
 
 test('MongoDB roles complete consultation and harvest workflows', async () => {
   process.env.MONGODB_DATABASE = `smart_farmer_test_${randomUUID().replaceAll('-', '')}`;
-  const { workflowDb, closeWorkflowDb, hashPassword, workflowMiddleware } = await import('./workflow.mjs');
+  const { workflowDb, closeWorkflowDb, hashPassword } = await import('./workflow.mjs');
+  const { apiMiddleware } = await import('./app.mjs');
   const db = await workflowDb();
   const password = 'test-password-123';
   const accounts = {};
@@ -13,7 +14,7 @@ test('MongoDB roles complete consultation and harvest workflows', async () => {
     accounts[role] = { id: randomUUID(), email: `${role}@example.test`, name: role, role, passwordHash: await hashPassword(password) };
     await db.collection('users').insertOne(accounts[role]);
   }
-  const server = createServer((req, res) => workflowMiddleware(req, res, () => { res.statusCode = 404; res.end(); }));
+  const server = createServer((req, res) => apiMiddleware(req, res, () => { res.statusCode = 404; res.end(); }));
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
   const base = `http://127.0.0.1:${server.address().port}`;
   const cookies = {};
@@ -24,7 +25,8 @@ test('MongoDB roles complete consultation and harvest workflows', async () => {
       body: data === undefined ? undefined : JSON.stringify(data),
     });
     if (response.headers.get('set-cookie')) cookies[role] = response.headers.get('set-cookie').split(';')[0];
-    return { status: response.status, data: await response.json() };
+    const type = response.headers.get('content-type') || '';
+    return { status: response.status, type, data: type.startsWith('application/json') ? await response.json() : Buffer.from(await response.arrayBuffer()) };
   }
   try {
     assert.equal((await call('farmer', 'records')).status, 401);
@@ -42,7 +44,15 @@ test('MongoDB roles complete consultation and harvest workflows', async () => {
     const photoRequest = await call('farmer', 'consultations', { crop: 'Wheat', issue: 'Visible spots', photo });
     assert.equal(photoRequest.status, 201);
     assert.equal(photoRequest.data.aiReview, null);
-    assert.equal((await call('expert', 'records')).data.consultations[0].photo, photo);
+    const expertView = (await call('expert', 'records')).data.consultations[0];
+    assert.equal(expertView.photo, undefined, 'records must not carry photo data');
+    assert.equal(expertView.hasPhoto, true);
+    const image = await call('expert', `photo/${photoRequest.data.id}`);
+    assert.equal(image.status, 200);
+    assert.equal(image.type, 'image/png');
+    assert.equal(image.data.toString('base64'), photo.split(',')[1]);
+    assert.equal((await call('factory', `photo/${photoRequest.data.id}`)).status, 403);
+    assert.equal((await call('farmer', `photo/${consultation.data.id}`)).status, 404);
     assert.equal((await call('expert', 'records')).data.consultations.length, 2);
     assert.equal((await call('factory', 'records')).data.consultations.length, 0);
     await db.collection('consultations').updateOne({ id: photoRequest.data.id }, { $set: { aiReview: 'Spots are visible.' } });
@@ -59,10 +69,47 @@ test('MongoDB roles complete consultation and harvest workflows', async () => {
     assert.equal((await call('factory', 'order', { id: listing.data.id, action: 'complete' })).status, 200);
     assert.equal((await call('farmer', `listing/${listing.data.id}`)).data.listing.status, 'completed');
     assert.equal((await call('admin', 'records')).data.listings.length, 1);
-    assert.equal((await call('farmer', 'farm', { farm: { village: 'Wardha', area: 2, soil: 'Black', crop: 'Wheat', previousCrop: 'Rice', sownOn: '2026-12-01', irrigation: 'Well', soilPh: 7.1, soilTestDate: '2026-12-01' } })).status, 200);
+    assert.equal((await call('farmer', 'farm', { farm: { village: 'Wardha', area: 2, soil: 'Black', crop: 'Wheat', previousCrop: 'Rice', sownOn: '2026-12-01', irrigation: 'Well', soilPh: 7.1, soilN: 280, soilP: 22, soilK: 310, soilTestDate: '2026-12-01', role: 'admin', extra: 'x'.repeat(5000) } })).status, 200);
+    const savedFarm = (await call('farmer', 'me')).data.user.farm;
+    assert.equal(savedFarm.extra, undefined, 'unknown farm keys are dropped');
+    assert.equal(savedFarm.role, undefined);
+    assert.equal(savedFarm.soilN, 280);
+    assert.equal((await call('farmer', 'farm', { farm: { village: 'Wardha', area: 2, soil: 'Black', crop: 'Wheat', previousCrop: 'Rice', sownOn: '2026-12-01', soilK: -1 } })).status, 400);
     assert.equal((await call('farmer', 'me')).data.user.farm.village, 'Wardha');
     assert.equal((await call('farmer', 'me')).data.user.farm.soilPh, 7.1);
     assert.equal((await call('farmer', 'farm', { farm: { village: 'Wardha', area: 2, soil: 'Black', crop: 'Wheat', previousCrop: 'Rice', sownOn: '2026-12-01', soilPh: 15 } })).status, 400);
+    assert.equal((await call('farmer', 'expert-profile', { specialization: 'x', district: 'y' })).status, 403);
+    assert.equal((await call('expert', 'expert-profile', { specialization: '', district: 'Wardha' })).status, 400);
+    assert.equal((await call('expert', 'expert-profile', { specialization: 'Plant pathology', district: 'Wardha, Maharashtra', languages: 'Marathi', crops: 'Cotton', bio: 'KVK scientist' })).status, 200);
+    const directory = (await call('farmer', 'experts')).data.experts;
+    assert.equal(directory.length, 1);
+    assert.equal(directory[0].email, undefined, 'directory does not expose email');
+    assert.equal(directory[0].expertProfile.specialization, 'Plant pathology');
+    const addressed = await call('farmer', 'consultations', { crop: 'Cotton', issue: 'Curling leaves', expert_id: accounts.expert.id });
+    assert.equal(addressed.status, 201);
+    assert.equal((await call('expert', 'records')).data.consultations.find((item) => item.id === addressed.data.id).requested_expert_name, 'expert');
+    assert.equal((await call('farmer', 'consultations', { crop: 'Cotton', issue: 'x', expert_id: accounts.factory.id })).status, 400);
+    const upcomingDate = new Date(Date.now() + 30 * 86_400_000).toISOString().slice(0, 10);
+    const upcoming = await call('farmer', 'listings', { crop: 'Cotton', quantity: 10, price: 7000, availableFrom: upcomingDate });
+    assert.equal(upcoming.status, 201);
+    const factoryListing = (await call('factory', 'records')).data.listings.find((item) => item.id === upcoming.data.id);
+    assert.equal(factoryListing.availableFrom, upcomingDate);
+    assert.equal(factoryListing.location, 'Wardha', 'offer carries the farmer\'s saved village');
+    assert.equal((await call('farmer', 'listings', { crop: 'Cotton', quantity: 1, price: 1, availableFrom: '2020-01-01' })).status, 400);
+    const { loadMeta } = await import('./disease.mjs');
+    const leafRequest = await call('farmer', 'consultations', { crop: 'Tomato', issue: 'Leaf spots', photo, leafPixels: loadMeta().parityCheck.inputBase64 });
+    assert.equal(leafRequest.status, 201);
+    assert.equal(leafRequest.data.modelCheck.top.length, 3, 'server runs the leaf model on submitted pixels');
+    const storedCheck = (await call('expert', 'records')).data.consultations.find((item) => item.id === leafRequest.data.id).modelCheck;
+    assert.equal(storedCheck.top[0].label, leafRequest.data.modelCheck.top[0].label);
+    assert.equal((await call('farmer', 'consultations', { crop: 'Tomato', issue: 'Leaf spots', photo, leafPixels: 'abc' })).data.modelCheck, null, 'bad pixels are ignored');
+    const assistant = async (role) => {
+      const response = await fetch(`${base}/api/assistant`, { method: 'POST', headers: { 'content-type': 'application/json', origin: base, ...(role && cookies[role] ? { cookie: cookies[role] } : {}) }, body: JSON.stringify({ question: 'Hello' }) });
+      return response.status;
+    };
+    assert.equal(await assistant(null), 401, 'assistant requires sign-in');
+    delete process.env.GEMINI_API_KEY;
+    assert.equal(await assistant('farmer'), 503, 'signed-in request reaches the assistant');
   } finally {
     await db.dropDatabase();
     await new Promise((resolve) => server.close(resolve));

@@ -76,10 +76,11 @@ export function CropGlyph({ crop, className = "h-8 w-8" }: { crop: CropId; class
       return (
         <svg {...common}>
           <path d="M24 40V26" stroke="#8A6A4F" strokeWidth="3" {...stroke} />
-          <circle cx="18" cy="20" r="7" fill="#FFFFFF" />
-          <circle cx="30" cy="20" r="7" fill="#F4F1E8" />
-          <circle cx="24" cy="14" r="7.5" fill="#FFFFFF" />
-          <circle cx="24" cy="24" r="6.5" fill="#F4F1E8" />
+          <path d="M14 27c3 4 7 5 10 5s7-1 10-5" fill="#6B8E3A" />
+          <circle cx="18" cy="20" r="7" fill="#FFFFFF" stroke="#BDB3A0" strokeWidth="1.5" />
+          <circle cx="30" cy="20" r="7" fill="#F4F1E8" stroke="#BDB3A0" strokeWidth="1.5" />
+          <circle cx="24" cy="14" r="7.5" fill="#FFFFFF" stroke="#BDB3A0" strokeWidth="1.5" />
+          <circle cx="24" cy="24" r="6.5" fill="#F4F1E8" stroke="#BDB3A0" strokeWidth="1.5" />
           <path d="M24 26l-5 4M24 26l5 4" stroke="#8A6A4F" strokeWidth="2" {...stroke} />
         </svg>
       );

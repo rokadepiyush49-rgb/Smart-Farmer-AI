@@ -31,6 +31,13 @@ export function useWorkflow() {
     return () => { window.clearInterval(timer); window.removeEventListener("focus", refresh); };
   }, [refresh]);
 
+  // Status notes fade after a while so "Signed in." does not follow the user from page to page.
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(""), 6000);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
   const act = useCallback(async (path: string, data: object, success = "Saved. Other signed-in portals can see the update.") => {
     if (busy) return false;
     setBusy(true);

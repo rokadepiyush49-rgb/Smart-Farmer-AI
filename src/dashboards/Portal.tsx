@@ -129,7 +129,7 @@ function RequestList({ role, consultations, busy, act }: { role: PortalRole; con
   return <>
     <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="font-display text-[26px] font-extrabold text-canopy">Consultation requests</h1><p className="mt-1 text-sm text-muted">{role === "expert" ? "Reply to open requests. The farmer sees your advice at once." : "Every request across the platform."}</p></div>
       <Filters value={filter} onChange={setFilter} options={[["open", `Open (${consultations.filter((item) => item.status === "open").length})`], ["answered", `Answered (${consultations.filter((item) => item.status === "answered").length})`], ["all", `All (${consultations.length})`]]} /></div>
-    {shown.length === 0 ? <EmptyState icon={Inbox} title={filter === "open" ? "No open requests" : "Nothing here yet"} detail={filter === "open" ? "You're all caught up." : undefined} /> : <div className="grid gap-4 xl:grid-cols-2">{shown.map((item) => <ConsultationCard key={item.id} item={item} role={role} busy={busy} act={act} />)}</div>}
+    {shown.length === 0 ? <EmptyState icon={Inbox} title={filter === "open" ? "No open requests" : "Nothing here yet"} detail={filter === "open" ? "You're all caught up." : undefined} /> : <div className="grid items-start gap-4 xl:grid-cols-2">{shown.map((item) => <ConsultationCard key={item.id} item={item} role={role} busy={busy} act={act} />)}</div>}
   </>;
 }
 
@@ -139,7 +139,7 @@ function OfferList({ role, user, listings, busy, act }: { role: PortalRole; user
   return <>
     <div className="flex flex-wrap items-end justify-between gap-3"><div><h1 className="font-display text-[26px] font-extrabold text-canopy">Harvest offers</h1><p className="mt-1 text-sm text-muted">{role === "factory" ? "Order directly from farmers. Prices are set by the farmer." : "Every harvest offer and order."}</p></div>
       <Filters value={filter} onChange={setFilter} options={(["available", "ordered", "completed", "all"] as const).map((key) => [key, `${key[0].toUpperCase()}${key.slice(1)} (${key === "all" ? listings.length : listings.filter((item) => item.status === key).length})`])} /></div>
-    {shown.length === 0 ? <EmptyState icon={Store} title="No offers here" detail="Offers appear when farmers publish them in the farmer app." /> : <div className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">{shown.map((item) => <ListingCard key={item.id} item={item} role={role} userId={user.id} busy={busy} act={act} />)}</div>}
+    {shown.length === 0 ? <EmptyState icon={Store} title="No offers here" detail="Offers appear when farmers publish them in the farmer app." /> : <div className="grid items-start gap-4 md:grid-cols-2 2xl:grid-cols-3">{shown.map((item) => <ListingCard key={item.id} item={item} role={role} userId={user.id} busy={busy} act={act} />)}</div>}
   </>;
 }
 

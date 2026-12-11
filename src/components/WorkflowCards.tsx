@@ -109,9 +109,9 @@ function Fact({ icon: Icon, value, label }: { icon: typeof Leaf; value: string; 
 export function AccountBar({ name, role, mismatch, onSignOut, onPassword }: { name: string; role: string; mismatch: boolean; onSignOut: () => void; onPassword: () => void }) {
   return <div className="flex flex-wrap items-center gap-3 rounded-[22px] bg-white p-3 pr-4 shadow-soft">
     <span className="grid h-11 w-11 shrink-0 place-items-center rounded-2xl bg-canopy font-display font-extrabold text-white">{name.trim()[0]?.toUpperCase() || <UserRound className="h-5 w-5" />}</span>
-    <div className="min-w-0 flex-1"><p className="truncate font-bold text-canopy">{name}</p><p className="text-[12px] text-muted">{role[0].toUpperCase() + role.slice(1)} account</p></div>
-    <button type="button" onClick={onPassword} className="text-[13px] font-bold text-muted hover:text-canopy">Password</button>
-    <button type="button" onClick={onSignOut} className="rounded-full bg-wash px-3.5 py-2 text-[13px] font-bold text-leaf-dark hover:bg-wash-deep">{mismatch ? "Switch account" : "Sign out"}</button>
+    <div className="min-w-[9rem] flex-1"><p className="break-words font-bold leading-tight text-canopy">{name}</p><p className="text-[12px] text-muted">{role[0].toUpperCase() + role.slice(1)} account</p></div>
+    <span className="ml-auto flex items-center gap-3"><button type="button" onClick={onPassword} className="text-[13px] font-bold text-muted hover:text-canopy">Password</button>
+    <button type="button" onClick={onSignOut} className="rounded-full bg-wash px-3.5 py-2 text-[13px] font-bold text-leaf-dark hover:bg-wash-deep">{mismatch ? "Switch account" : "Sign out"}</button></span>
   </div>;
 }
 

@@ -68,7 +68,7 @@ const server = createServer((req, res) => {
 
 server.listen(port, host, () => {
   console.log(`Smart Farmer AI is running at http://${host === '0.0.0.0' ? 'localhost' : host}:${port}/`);
-  workflowDb().then(() => console.log('MongoDB connected.')).catch(() => console.warn('MongoDB is not reachable yet. Start it (see README), then reload the page.'));
+  workflowDb().then(() => console.log('MongoDB connected.')).catch((error) => console.warn(`MongoDB is not reachable yet (${error?.name || 'Error'}: ${String(error?.message || error).replace(/mongodb(\+srv)?:\/\/[^\s@]*@/g, 'mongodb$1://***@')}). Check MONGODB_URI and the database's network access, then reload the page.`));
 });
 
 for (const signal of ['SIGINT', 'SIGTERM']) {
